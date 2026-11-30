@@ -22,6 +22,7 @@ const fmtDate = s => {
   return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`;
 };
 const toMin = t => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+const addDays = (s, n) => { const d = new Date(s + 'T00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dayDiff = (a, b) => Math.round((new Date(a + 'T00:00') - new Date(b + 'T00:00')) / 864e5);
 
 // ===== 資料層 =====
@@ -399,6 +400,18 @@ function planItem(p, cls = '') {
       ${planBtns}
     </div>`;
   }
+  if (kind === 'stay' && p.cont) {
+    const last = p.date === p.out;
+    return `<div class="item stay ${cls} city-${p.city || 'none'}" data-id="${p.id}">
+      <div class="time">${last ? esc(p.end || '') : ''}<small>${last ? '退房' : '續住'}</small></div>
+      <span class="tr-ic">${ic('bed')}</span>
+      <div class="main">
+        <div class="title">${cityTag(p.city)}${esc(p.title)}</div>
+        <div class="sub"><span class="tag soft">${last ? '今天退房' : '續住第 ' + (dayDiff(p.date, p.out) * -1) + ' 晚'}</span>${mapLink(p.place)}${naverLink(p)}</div>
+      </div>
+      ${planBtns}
+    </div>`;
+  }
   if (kind === 'stay') {
     const nights = p.out ? dayDiff(p.out, p.date) : 0;
     const outTxt = p.out ? `住 ${nights} 晚・退房 ${fmtDate(p.out).replace(/（.）/, '')}${p.end ? ' ' + esc(p.end) : ''}` : (p.end ? `退房 ${esc(p.end)}` : '住宿');
@@ -440,7 +453,14 @@ function renderPlan() {
   const list = all.filter(p => planView === 'all' || planCat(p) === planView);
   const byDay = {};
   list.forEach(p => (byDay[p.date] ||= []).push(p));
-  const days = Object.keys(byDay), start = trip().start, today = todayStr();
+  // 連住多晚：入住日之後到退房日，每天都顯示一張「續住 / 退房」卡片
+  list.forEach(p => {
+    if (kindOf(p) !== 'stay' || !p.out || p.out <= p.date) return;
+    const pub = isPublic(p) || p.date <= todayStr();
+    for (let d = addDays(p.date, 1); d <= p.out; d = addDays(d, 1))
+      (byDay[d] ||= []).unshift({ ...p, date: d, cont: true, pub });
+  });
+  const days = Object.keys(byDay).sort(), start = trip().start, today = todayStr();
   const dayNo = d => start ? dayDiff(d, start) + 1 : 0;
   $('#dayChips').innerHTML = days.length > 1 ? days.map(d =>
     `<button type="button" class="chip ${d === today ? 'on' : ''}" data-day="${d}">${dayNo(d) > 0 ? `D${dayNo(d)} ` : ''}${fmtDate(d).replace(/（.）/, '')}</button>`).join('') : '';
@@ -1444,7 +1464,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261201001105';
+const APP_VERSION = '20261201001628';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
