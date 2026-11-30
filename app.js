@@ -283,7 +283,7 @@ $('#planForm').addEventListener('submit', e => {
   const f = Object.fromEntries(new FormData(e.target));
   const t = trip();
   for (const k of ['title', 'place', 'from', 'to', 'code', 'note']) if (typeof f[k] === 'string') f[k] = f[k].trim();
-  if (f.kind !== 'spot' && !f.from && !f.to) return toast('請填出發地或目的地');
+  if ((f.kind === 'flight' || f.kind === 'transit') && !f.from && !f.to) return toast('請填出發地或目的地');
   if (f.kind === 'stay' && f.out && f.out <= f.date) return toast('退房日期要比入住日期晚');
   if (f.kind !== 'stay' && f.end && f.end < f.start && !confirm('結束時間比開始早（跨午夜）？確定要儲存嗎？')) return;
   // 依類型清掉不用的欄位
@@ -1444,7 +1444,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261122231519';
+const APP_VERSION = '20261201001105';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
