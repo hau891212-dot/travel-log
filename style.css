@@ -1025,3 +1025,82 @@ th { background: color-mix(in srgb, var(--yellow) 30%, var(--card)); }
 #planForm .out-date { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
 #planForm .out-date[hidden] { display: none; }
 #planForm .out-date input { flex: 1; min-width: 0; }
+
+/* ================= 行程介面重新設計：乾淨、好掃讀 ================= */
+/* 新增行程：預設收起，用按鈕展開 */
+.plan-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0 0 12px; font-size: 17px; background: var(--yellow); }
+.plan-add.open { background: #fff; }
+.plan-add[hidden], #planForm.collapsed { display: none; }
+
+/* 日期標題：Day 徽章 + 日期，右邊一行小字摘要，黏在上方方便對照 */
+#planList .day-head {
+  position: sticky; top: 0; z-index: 5; margin: 18px -14px 10px; padding: 8px 14px; gap: 8px 10px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(6px);
+  border-bottom: 2px dashed color-mix(in srgb, var(--ink) 18%, transparent); font-size: 17px;
+}
+#planList .day-head .count { margin-left: auto; font-size: 13px; }
+#planList .day-head .stamp { font-size: 13px; }
+
+/* 時間軸線與圓點拿掉，改成乾淨的卡片 */
+#planList .timeline, #todayList .timeline { margin: 0; padding: 0; border-left: 0; }
+#planList .timeline .item::before, #todayList .timeline .item::before { display: none; }
+
+/* 卡片 */
+.item.pi {
+  align-items: flex-start; gap: 12px; margin-bottom: 10px; padding: 12px 8px 12px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); border-left: 6px solid var(--sea-deep);
+  border-radius: 14px; box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 14%, transparent); transform: none;
+}
+.item.pi:hover { transform: none; }
+.item.pi.spot { border-left-color: var(--sea-deep); }
+.item.pi.stay { border-left-color: #6cc5a3; }
+.item.pi.transit { border-left-color: #f2b84b; }
+.item.pi.cont { background: color-mix(in srgb, var(--mint) 14%, var(--card)); border-left-style: dashed; }
+.item.pi.cont .when b { font-size: 15px; color: var(--muted); }
+
+.item.pi .when { flex: none; width: 56px; padding-top: 1px; }
+.item.pi .when b { display: block; font-size: 19px; line-height: 1.15; font-weight: 700; }
+.item.pi .when small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+
+.pbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ptitle { font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.pmeta { display: flex; flex-wrap: wrap; gap: 6px; }
+.pchip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; font-size: 13px; line-height: 1.5;
+  border-radius: 99px; background: color-mix(in srgb, var(--ink) 7%, #fff); color: var(--ink); white-space: nowrap;
+}
+.pchip .ic { width: 15px; height: 15px; }
+.pchip.soft { background: color-mix(in srgb, var(--mint) 45%, #fff); }
+.pchip.mode { background: color-mix(in srgb, var(--yellow) 70%, #fff); }
+.pchip .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.pchip .dot.busan { background: var(--busan); } .pchip .dot.fukuoka { background: var(--fukuoka); } .pchip .dot.move { background: var(--move); }
+/* 行程頁：同一天只有一個城市時，標題列已經有城市章，卡片就不重複顯示 */
+#planList .timeline:not(.multi) .city-chip { display: none; }
+
+.plinks { display: flex; align-items: center; gap: 6px; font-size: 14px; min-width: 0; }
+.plinks a:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plinks a.mini { flex: none; margin: 0; }
+.pnote { font-size: 14px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+
+/* 編輯 / 刪除：縮小、淡化，不搶資訊 */
+.item.pi .btns, .item.flight .btns { flex-direction: column; gap: 0; margin: -6px -2px -6px 0; opacity: .55; }
+.item.pi .btns button, .item.flight .btns button { min-width: 34px; min-height: 34px; background: transparent; border: 0; box-shadow: none; }
+.item.pi .btns .ic, .item.flight .btns .ic { width: 18px; height: 18px; }
+
+/* 航班卡片：同樣的線條與圓角 */
+.item.flight { border-radius: 14px; margin-bottom: 10px; transform: none; box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 14%, transparent); border-width: 1.5px; }
+.item.flight:hover { transform: none; }
+
+/* 今日：標籤列不要太擠 */
+#todayList .item.pi { margin-bottom: 8px; }
+
+/* 網址：縮成「🔗 網站名稱」小按鈕；其餘長字串一律換行，不撐出畫面 */
+a.urlchip {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 0 9px; margin: 1px 2px; font-size: 13px; line-height: 1.6;
+  border-radius: 99px; background: color-mix(in srgb, var(--sea) 45%, #fff); border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  color: var(--ink); text-decoration: none; vertical-align: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
+.item .title, .item .sub, .item .main, .ptitle, .pnote, .pbody, .fl-route, .sub { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.item { max-width: 100%; }
+.plinks a:first-child .ic { vertical-align: -0.2em; }

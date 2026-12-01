@@ -4,6 +4,10 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 文字中的網址 → 短短的「🔗 網站名稱」連結，避免長網址撐破版面
+const URL_RE = /https?:\/\/[^\s<>"'，。）)]+/g;
+const urlHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return '連結'; } };
+const linkify = s => esc(s).replace(URL_RE, u => { const raw = u.replace(/&amp;/g, '&'); return `<a class="urlchip" href="${esc(raw)}" target="_blank" rel="noopener">${ic('link')}${esc(urlHost(raw))}</a>`; });
 const pad = n => String(n).padStart(2, '0');
 const todayStr = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const WEEK = '日一二三四五六';
@@ -262,6 +266,17 @@ $('#planForm').addEventListener('change', e => {
   if (e.target.name === 'kind') setPlanKind(e.target.value);
   if (e.target.name === 'mode') setCodeHint();
 });
+function openPlanForm(open = true) {
+  $('#planForm').classList.toggle('collapsed', !open);
+  const b = $('#planAddToggle');
+  b.classList.toggle('open', open);
+  b.innerHTML = open ? `${ic('x')} 收起` : `${ic('plus')} 新增行程`;
+}
+$('#planAddToggle').addEventListener('click', () => {
+  const open = $('#planForm').classList.contains('collapsed');
+  openPlanForm(open);
+  if (open) $('#planForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
 function setPlanEditing(on) {
   $('#planFormTitle').textContent = on ? '編輯行程' : '新增行程';
   $('#planSubmit').textContent = on ? '更新行程' : '新增行程';
@@ -298,9 +313,10 @@ $('#planForm').addEventListener('submit', e => {
   save();
   toast(f.id ? '行程已更新' : `已加入 ${fmtDate(f.date)} ${esc(planTitle(rec))}`);
   resetPlanForm({ date: f.date, city: f.city, kind: f.kind });
+  if (f.id) openPlanForm(false);
   render();
 });
-$('#planCancel').addEventListener('click', () => resetPlanForm());
+$('#planCancel').addEventListener('click', () => { resetPlanForm(); openPlanForm(false); });
 
 function editPlan(id) {
   const p = trip().plan.find(x => x.id === id), form = $('#planForm'), el = form.elements;
@@ -312,6 +328,7 @@ function editPlan(id) {
   el.pub.checked = !!p.pub;
   setCodeHint();
   setPlanEditing(true);
+  openPlanForm(true);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function planClick(e) {
@@ -364,10 +381,12 @@ const lockedCard = (d, n) => `<div class="locked-day">
   <div><b>${n} 個神秘行程</b><small>${fmtDate(d)} 00:00 解鎖・還有 ${unlockIn(d)}</small></div>
   ${ic('lock')}
 </div>`;
-const mapLink = place => place
+const mapLink = place => /^https?:\/\//i.test(place || '')
+  ? `<a href="${esc(place)}" target="_blank" rel="noopener">${ic('link')}${esc(urlHost(place))}</a>`
+  : place
   ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}" target="_blank" rel="noopener">${ic('pin')}${esc(place)}</a>` : '';
 // Google 地圖在韓國無法導航，釜山的行程多給一個 Naver 地圖
-const naverLink = p => p.city === 'busan' && p.place
+const naverLink = p => p.city === 'busan' && p.place && !/^https?:\/\//i.test(p.place)
   ? ` <a class="mini" href="https://map.naver.com/p/search/${encodeURIComponent(p.place)}" target="_blank" rel="noopener">Naver</a>` : '';
 
 const planBtns = `<div class="btns">
@@ -384,60 +403,46 @@ function planItem(p, cls = '') {
         <div class="fl-path">${ic('plane')}</div>
         <div class="fl-pt r"><span class="fl-city">${esc(p.to || '—')}</span><span class="fl-time">${esc(p.end || '')}</span></div>
       </div>
-      ${p.note ? `<div class="sub">${esc(p.note)}</div>` : ''}
+      ${p.note ? `<div class="sub">${linkify(p.note)}</div>` : ''}
       ${planBtns}
     </div>`;
   }
-  if (kind === 'transit') {
-    const [mName, mIc] = MODE[p.mode] || MODE.train;
-    return `<div class="item transit ${cls}" data-id="${p.id}">
-      <div class="time">${esc(p.start)}${p.end ? `<small>${esc(p.end)}</small>` : ''}</div>
-      <span class="tr-ic">${ic(mIc)}</span>
-      <div class="main">
-        <div class="title">${esc(routeText(p) || mName)}</div>
-        <div class="sub"><span class="tag soft">${mName}${p.code ? ' · ' + esc(p.code) : ''}</span>${p.note ? esc(p.note) : ''}</div>
+  // 其他類型共用同一個版型：左邊時間、右邊 標題 → 標籤 → 地點 → 備註
+  const chip = (html, c = '') => html ? `<span class="pchip ${c}">${html}</span>` : '';
+  const cityChip = c => CITY[c] ? chip(`<i class="dot ${c}"></i>${CITY[c].name}`, 'city-chip') : '';
+  const links = pl => pl ? `<div class="plinks">${mapLink(pl)}${naverLink(p)}</div>` : '';
+  const card = (k, when, sub, ttl, chips, place, note, extra = '') => `<div class="item pi ${k} ${extra} ${cls}" data-id="${p.id}">
+      <div class="when"><b>${when}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+      <div class="pbody">
+        <div class="ptitle">${ttl}</div>
+        ${chips.some(Boolean) ? `<div class="pmeta">${chips.join('')}</div>` : ''}
+        ${links(place)}
+        ${note ? `<div class="pnote">${linkify(note)}</div>` : ''}
       </div>
       ${planBtns}
     </div>`;
+  if (kind === 'transit') {
+    const [mName, mIc] = MODE[p.mode] || MODE.train;
+    return card('transit', esc(p.start), esc(p.end || ''), esc(routeText(p) || mName),
+      [chip(`${ic(mIc)}${mName}${p.code ? ' · ' + esc(p.code) : ''}`, 'mode')], '', p.note);
   }
   if (kind === 'stay' && p.cont) {
     const last = p.date === p.out;
-    return `<div class="item stay ${cls} city-${p.city || 'none'}" data-id="${p.id}">
-      <div class="time">${last ? esc(p.end || '') : ''}<small>${last ? '退房' : '續住'}</small></div>
-      <span class="tr-ic">${ic('bed')}</span>
-      <div class="main">
-        <div class="title">${cityTag(p.city)}${esc(p.title)}</div>
-        <div class="sub"><span class="tag soft">${last ? '今天退房' : '續住第 ' + (dayDiff(p.date, p.out) * -1) + ' 晚'}</span>${mapLink(p.place)}${naverLink(p)}</div>
-      </div>
-      ${planBtns}
-    </div>`;
+    return card('stay', last ? esc(p.end || '退房') : '續住', last ? '退房' : '', esc(p.title),
+      [cityChip(p.city), chip(last ? '今天退房' : `續住第 ${dayDiff(p.date, p.out) * -1} 晚`, 'soft')], p.place, '', 'cont');
   }
   if (kind === 'stay') {
     const nights = p.out ? dayDiff(p.out, p.date) : 0;
-    const outTxt = p.out ? `住 ${nights} 晚・退房 ${fmtDate(p.out).replace(/（.）/, '')}${p.end ? ' ' + esc(p.end) : ''}` : (p.end ? `退房 ${esc(p.end)}` : '住宿');
-    return `<div class="item stay ${cls} city-${p.city || 'none'}" data-id="${p.id}">
-      <div class="time">${esc(p.start)}<small>入住</small></div>
-      <span class="tr-ic">${ic('bed')}</span>
-      <div class="main">
-        <div class="title">${cityTag(p.city)}${esc(p.title)}</div>
-        <div class="sub"><span class="tag soft">${outTxt}</span>${mapLink(p.place)}${naverLink(p)}${p.note ? ' ' + esc(p.note) : ''}</div>
-      </div>
-      ${planBtns}
-    </div>`;
+    const outTxt = p.out ? `住 ${nights} 晚・${fmtDate(p.out).replace(/（.）/, '')} 退房${p.end ? ' ' + esc(p.end) : ''}` : (p.end ? `退房 ${esc(p.end)}` : '');
+    return card('stay', esc(p.start), '入住', linkify(p.title), [cityChip(p.city), chip(outTxt, 'soft')], p.place, p.note);
   }
-  return `<div class="item spot ${cls} city-${p.city || 'none'}" data-id="${p.id}">
-    <div class="time">${esc(p.start)}${p.end ? `<small>${esc(p.end)}</small>` : ''}</div>
-    <div class="main">
-      <div class="title">${cityTag(p.city)}${esc(p.title)}</div>
-      <div class="sub">${mapLink(p.place)}${naverLink(p)}${p.note ? ' ' + esc(p.note) : ''}</div>
-    </div>
-    ${planBtns}
-  </div>`;
+  return card('spot', esc(p.start), esc(p.end || ''), linkify(p.title), [cityChip(p.city)], p.place, p.note);
 }
 
 function renderPlan() {
   const planner = isPlanner(), on = surpriseOn();
   $('#planForm').hidden = !planner;
+  $('#planAddToggle').hidden = !planner;
   $('#planForm').classList.toggle('surprise-on', on);
   $('#surpriseBanner').innerHTML = !on ? '' : planner
     ? `<div class="s-banner">${ic('gift')}<span>驚喜模式中：旅伴看不到 <b>${lockedCount()}</b> 個未來行程，每天 00:00 解鎖當天的</span><button type="button" class="link" data-sp="preview">旅伴視角</button></div>`
@@ -474,7 +479,7 @@ function renderPlan() {
         ${cities.map(c => `<span class="stamp ${c}">${CITY[c].name}</span>`).join('')}
         <span class="muted count">${hidden ? ic('lock') + ' 未解鎖' : [s && `${s} 站`, h && '住宿', m && `${m} 段交通`].filter(Boolean).join('・')}</span>
       </div>
-      ${items.length ? `<div class="timeline">${items.map(p => planItem(p, planner && on && !isPublic(p) && d > today ? 'secret' : '')).join('')}</div>` : ''}
+      ${items.length ? `<div class="timeline${cities.length > 1 ? ' multi' : ''}">${items.map(p => planItem(p, planner && on && !isPublic(p) && d > today ? 'secret' : '')).join('')}</div>` : ''}
       ${hidden ? lockedCard(d, hidden) : ''}`;
   }).join('') || (all.length ? empty('這個分類還沒有東西', 'compass') : empty('還沒有行程～<br>從上面加入第一站吧！', 'torii'));
 }
@@ -552,7 +557,7 @@ function renderLive() {
       cls: 'now ' + kindOf(current), city: current.city,
       label: `<span class="live-dot"></span>NOW · ${isMove(current) ? '移動中' : kindOf(current) === 'stay' ? '入住中' : '正在進行'}`, title: esc(planTitle(current)),
       sub: `${esc(current.start)}${current.end ? '–' + esc(current.end) : ''}　${current.code ? esc(current.code) + ' ' : ''}${mapLink(current.place)}${naverLink(current)}`,
-      extra: `${current.note ? `<div>${esc(current.note)}</div>` : ''}<div class="progress"><div style="width:${pct}%"></div></div>`,
+      extra: `${current.note ? `<div>${linkify(current.note)}</div>` : ''}<div class="progress"><div style="width:${pct}%"></div></div>`,
       ...stubOf(current), stubBot: esc(current.start),
     });
   }
@@ -780,7 +785,7 @@ function bookingItem(b) {
     <div class="bk-ic">${ic(icon)}</div>
     <div class="main">
       <div class="title">${esc(b.title)}</div>
-      <div class="sub"><span class="tag">${label}</span>${b.date ? fmtDate(b.date) : ''}${b.note ? '　' + esc(b.note) : ''}</div>
+      <div class="sub"><span class="tag">${label}</span>${b.date ? fmtDate(b.date) : ''}${b.note ? '　' + linkify(b.note) : ''}</div>
       ${b.code ? `<button type="button" class="code" data-code="${esc(b.code)}">${ic('copy')} ${esc(b.code)}</button>` : ''}
     </div>
     <div class="btns">
@@ -1459,12 +1464,13 @@ $('#installGuideBtn').addEventListener('click', () => isStandalone() ? toast('�
 })();
 
 resetForms();
+openPlanForm(false);
 cloudInit();
 navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261201001628';
+const APP_VERSION = '20261201094347';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

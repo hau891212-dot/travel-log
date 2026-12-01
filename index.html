@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261201001628">
+<link rel="stylesheet" href="style.css?v=20261201094347">
 </head>
 <body>
 
@@ -118,6 +118,7 @@
   <symbol id="ic-sparkle" viewBox="0 0 24 24"><path d="M12 3 L13.8 10.2 L21 12 L13.8 13.8 L12 21 L10.2 13.8 L3 12 L10.2 10.2 Z" fill="var(--yellow)"/></symbol>
   <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M4 20 L5 15.5 L15.5 5 L19 8.5 L8.5 19 Z" fill="var(--yellow)"/><path d="M13.5 7 L17 10.5 M4 20 l3.5 -.8"/></symbol>
   <symbol id="ic-x" viewBox="0 0 24 24"><path d="M6.5 6 Q12 11 17.5 17.8 M17.8 6.2 Q12 12 6.2 17.5"/></symbol>
+  <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 14 Q12 15.5 14 14 L18 10 Q20 7.5 17.5 5.8 Q15.5 4.5 13.5 6.2 L12 7.7 M14 10 Q12 8.5 10 10 L6 14 Q4 16.5 6.5 18.2 Q8.5 19.5 10.5 17.8 L12 16.3"/></symbol>
   <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5 Q11.8 12 12.2 19 M5 12.2 Q12 11.8 19 12"/></symbol>
   <symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M3.5 12.3 Q11 11.7 19.5 12 M14 6.5 L20 12 L14 17.5"/></symbol>
   <symbol id="ic-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="var(--mint)"/><path d="M7.5 12.5 L10.8 15.5 L16.5 8.5"/></symbol>
@@ -296,7 +297,8 @@
   <!-- 行程 -->
   <section id="tab-plan" class="tab">
     <div id="surpriseBanner"></div>
-    <form id="planForm" class="row-form card kind-spot">
+    <button type="button" id="planAddToggle" class="plan-add"></button>
+    <form id="planForm" class="row-form card kind-spot collapsed">
       <div class="form-title" id="planFormTitle">新增行程</div>
       <div class="seg" role="radiogroup" aria-label="類型">
         <label><input type="radio" name="kind" value="spot" checked><svg class="ic"><use href="#ic-pin"/></svg>景點</label>
@@ -508,6 +510,6 @@
 </div>
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
-<script src="app.js?v=20261201001628"></script>
+<script src="app.js?v=20261201094347"></script>
 </body>
 </html>
