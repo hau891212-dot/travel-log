@@ -67,7 +67,7 @@ exports.recognize = onRequest(
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': KEY.value(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, max_tokens: 700, messages: [{ role: 'user', content }] }),
+        body: JSON.stringify({ model: MODEL, max_tokens: 2000, output_config: { effort: 'low' }, messages: [{ role: 'user', content }] }),
       });
       if (!r.ok) {
         const t = (await r.text()).slice(0, 300);
