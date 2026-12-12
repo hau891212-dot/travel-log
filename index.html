@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212190107">
+<link rel="stylesheet" href="style.css?v=20261212190939">
 </head>
 <body>
 
@@ -253,6 +253,7 @@
   <button data-tab="live" class="active"><svg class="ic"><use href="#ic-compass"/></svg>即時</button>
   <button data-tab="prep"><svg class="ic"><use href="#ic-suitcase"/></svg>前置</button>
   <button data-tab="plan"><svg class="ic"><use href="#ic-map"/></svg>行程</button>
+  <button data-tab="info"><svg class="ic"><use href="#ic-note"/></svg>資訊</button>
   <button data-tab="money"><svg class="ic"><use href="#ic-wallet"/></svg>記帳</button>
   <button data-tab="settle"><svg class="ic"><use href="#ic-receipt"/></svg>統計</button>
   <button data-tab="settings"><svg class="ic"><use href="#ic-gear"/></svg>更多</button>
@@ -262,6 +263,7 @@
   <!-- 即時 -->
   <section id="tab-live" class="tab active">
     <div class="clock" id="clock"></div>
+    <div id="nearBox"></div>
     <div id="liveBox"></div>
     <div id="bookingToday"></div>
     <h3>今日行程</h3>
@@ -339,6 +341,34 @@
     <div id="planFilter" class="seg seg-filter"></div>
     <div id="dayChips" class="day-chips"></div>
     <div id="planList"></div>
+  </section>
+
+  <!-- 資訊：旅伴分享釜山 / 福岡的旅遊資訊 -->
+  <section id="tab-info" class="tab">
+    <div id="infoNearbyHint"></div>
+    <button type="button" id="infoAddToggle" class="plan-add"></button>
+    <form id="infoForm" class="row-form card collapsed">
+      <div class="form-title" id="infoFormTitle">分享旅遊資訊</div>
+      <select name="city" aria-label="城市"><option value="">城市：自動辨識</option><option value="busan">釜山</option><option value="fukuoka">福岡</option></select>
+      <select name="cat" aria-label="分類"><option value="">分類：自動辨識</option><option value="food">美食</option><option value="drug">藥妝</option><option value="shop">購物</option><option value="spot">景點</option><option value="move">交通</option><option value="stay">住宿</option><option value="tip">小撇步</option><option value="other">其他</option></select>
+      <input name="title" placeholder="名稱，例如 札嘎其市場（貼 Google 地圖網址會自動帶入）">
+      <input name="url" inputmode="url" placeholder="網址（Google 地圖 / 部落格 / IG 都可以）">
+      <textarea name="note" rows="3" placeholder="想說的話：好吃的、要注意的、營業時間…"></textarea>
+      <div class="info-photos" id="infoPhotoPrev"></div>
+      <label class="btn ghost photo-pick"><svg class="ic"><use href="#ic-plus"/></svg> 加照片（最多 6 張）<input type="file" accept="image/*" multiple hidden id="infoPhotoInput"></label>
+      <div class="muted small" id="infoUpStatus"></div>
+      <label class="must-row" id="infoSplitRow" hidden><input type="checkbox" name="split"> 每張照片各存成一則（一次丟一整批時用）</label>
+      <button type="button" class="ghost" id="infoLocBtn"><svg class="ic"><use href="#ic-pin"/></svg> 標記我現在的位置</button>
+      <div class="preview" id="infoAuto"></div>
+      <label class="must-row"><input type="checkbox" name="must"> 必去（走到附近時，首頁會提醒）</label>
+      <select name="by" class="member-select" aria-label="分享者"></select>
+      <input type="hidden" name="id"><input type="hidden" name="lat"><input type="hidden" name="lng">
+      <button id="infoSubmit">分享</button>
+      <button type="button" class="ghost" id="infoCancel" hidden>取消</button>
+    </form>
+    <div id="infoAlbums"></div>
+    <div id="infoFilter" class="seg seg-filter"></div>
+    <div id="infoList"></div>
   </section>
 
   <!-- 記帳 -->
@@ -510,6 +540,7 @@
 </div>
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
-<script src="app.js?v=20261212190107"></script>
+<div id="lightbox" hidden><img alt=""></div>
+<script src="app.js?v=20261212190939"></script>
 </body>
 </html>

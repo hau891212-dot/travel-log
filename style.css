@@ -1030,7 +1030,7 @@ th { background: color-mix(in srgb, var(--yellow) 30%, var(--card)); }
 /* 新增行程：預設收起，用按鈕展開 */
 .plan-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0 0 12px; font-size: 17px; background: var(--yellow); }
 .plan-add.open { background: #fff; }
-.plan-add[hidden], #planForm.collapsed { display: none; }
+.plan-add[hidden], #planForm.collapsed, #infoForm.collapsed { display: none; }
 
 /* 日期標題：Day 徽章 + 日期，右邊一行小字摘要，黏在上方方便對照 */
 #planList .day-head {
@@ -1104,3 +1104,62 @@ a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
 .item .title, .item .sub, .item .main, .ptitle, .pnote, .pbody, .fl-route, .sub { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .item { max-width: 100%; }
 .plinks a:first-child .ic { vertical-align: -0.2em; }
+
+/* ================= 資訊分頁：相簿、照片、必去、附近提醒 ================= */
+.geo-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; background: color-mix(in srgb, var(--sea) 25%, #fff); border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 14px; }
+.geo-bar span { flex: 1; min-width: 0; }
+.geo-bar button { flex: none; min-height: 36px; padding: 2px 14px; }
+#infoForm textarea { grid-column: 1 / -1; width: 100%; font: inherit; font-size: 16px; padding: 10px 14px; border: 2.5px solid var(--ink); border-radius: 18px; background: #fff; color: var(--ink); resize: vertical; }
+#infoForm .photo-pick, #infoForm #infoLocBtn, #infoForm .must-row, #infoForm .member-select, #infoForm .preview, #infoForm .info-photos, #infoForm #infoUpStatus { grid-column: 1 / -1; }
+.photo-pick { display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.must-row { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+#infoForm #infoAuto { margin: 0; }
+.info-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.info-photos:empty { display: none; }
+.ip-w { position: relative; }
+.ip-w .iph { width: 72px; height: 72px; }
+.ip-x { position: absolute; top: -6px; right: -6px; min-width: 24px; min-height: 24px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: #fff; }
+.ip-x .ic { width: 14px; height: 14px; }
+
+/* 相簿：分類 = 相簿，封面是裡面的第一張照片 */
+.albums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.album { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; min-height: 0; text-align: left; background: #fff; border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 14px; box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+.al-cover { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: color-mix(in srgb, var(--yellow) 55%, #fff); }
+.al-cover b { font-size: 34px; font-weight: 700; }
+.al-cover img { width: 100%; height: 100%; object-fit: cover; }
+.al-name { font-size: 16px; padding: 2px 2px 0; }
+.album small { color: var(--muted); font-size: 12px; padding: 0 2px 2px; }
+.album-back { width: 100%; margin: 0 0 12px; background: #fff; }
+#infoFilter { margin-bottom: 12px; }
+
+/* 資訊卡片 */
+.item.info { border-left-color: var(--coral); }
+.item.info.must { border-left-color: #f2b84b; background: color-mix(in srgb, var(--yellow) 22%, #fff); }
+.item.info.visited { opacity: .6; }
+.pchip.must-chip { background: #ffd66b; font-weight: 700; }
+.iphotos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.iph { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: color-mix(in srgb, var(--ink) 8%, #fff); border: 1.5px solid color-mix(in srgb, var(--ink) 20%, transparent); cursor: zoom-in; }
+.pnote { white-space: pre-line; }
+.pwho { font-size: 12px; color: var(--muted); }
+.info-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.must-tog { display: flex; align-items: center; gap: 4px; font-size: 14px; white-space: nowrap; }
+.must-tog input { width: 20px; height: 20px; }
+.item.info .btns { flex-direction: row; margin: 0; }
+
+/* 大圖檢視 */
+#lightbox { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(30, 24, 22, .88); cursor: zoom-out; }
+#lightbox[hidden] { display: none; }
+#lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 12px; }
+
+/* 首頁：走到「必去」附近時跳出 */
+.near-card { margin: 0 0 14px; padding: 14px; background: color-mix(in srgb, var(--yellow) 55%, #fff); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 4px 4px 0 var(--coral); animation: nearIn .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes nearIn { from { transform: scale(.92) translateY(-8px); opacity: 0; } }
+.near-top { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.near-top b { font-weight: 400; flex: 1; }
+.near-d { font-size: 13px; padding: 0 9px; border-radius: 99px; background: #fff; }
+.near-title { margin: 6px 0; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; }
+.near-card .iphotos { margin: 8px 0; max-width: 140px; }
+.near-btns { display: flex; gap: 8px; margin-top: 8px; }
+.near-btns > * { flex: 1; text-align: center; text-decoration: none; display: grid; place-items: center; }
+.tabs button { padding-left: 0; padding-right: 0; }
+#infoForm input[name=url] { grid-column: 1 / -1; }

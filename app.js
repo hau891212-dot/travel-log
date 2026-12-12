@@ -36,7 +36,7 @@ function newTrip(name = '釜山 × 福岡') {
   return migrate({ id: uid(), name, currency: 'TWD', start: '', end: '', budget: 0 });
 }
 function migrate(t) {
-  t.members ||= []; t.prep ||= []; t.plan ||= []; t.money ||= []; t.bookings ||= [];
+  t.members ||= []; t.prep ||= []; t.plan ||= []; t.money ||= []; t.bookings ||= []; t.info ||= [];
   t.currency = (t.currency || 'TWD').toUpperCase();
   if (!t.rates) t.rates = t.currency === 'TWD' ? { ...DEFAULT_RATES } : {};
   return t;
@@ -579,6 +579,7 @@ function renderLive() {
   }
   $('#liveBox').innerHTML = html || empty('目前沒有進行中或即將到來的行程<br>去「行程」排一下吧！', 'camera');
 
+  $('#nearBox').innerHTML = nearbyHtml(); hydratePhotos($('#nearBox'));
   const bk = t.bookings.filter(b => b.date === today);
   $('#bookingToday').innerHTML = bk.length ? `<h3>今日訂位</h3>${bk.map(bookingItem).join('')}` : '';
 
@@ -1020,7 +1021,7 @@ function render() {
   $$('.cur-select').forEach(s => fillSelect(s, curOpts, guessCur($('#moneyForm').elements.date.value || todayStr())));
   fillSelect($('#convCur'), curOpts, CURS().includes('KRW') ? 'KRW' : base());
   renderCloud(); renderSurprise();
-  renderLive(); renderPrep(); renderPlan(); renderMoney(); renderSettle(); renderSettings(); renderConverter();
+  renderLive(); renderPrep(); renderPlan(); renderInfo(); renderMoney(); renderSettle(); renderSettings(); renderConverter();
 }
 function resetForms() {
   resetPlanForm();
@@ -1185,7 +1186,7 @@ async function cloudPush(t) {
 
 // ===== 自動同步：所有旅程都登記在同一個共用空間，打開網站就同步 =====
 const SPACE = 'kfbvgdcgwj1p9j3uljtmx1ig0gbf';
-const untouched = t => !t.members.length && !t.plan.length && !t.money.length && !t.prep.length && !t.bookings.length;
+const untouched = t => !t.members.length && !t.plan.length && !t.money.length && !t.prep.length && !t.bookings.length && !t.info.length;
 cloud.joining = {};
 async function spaceSet(op, code) {
   const { F, store } = await fb();
@@ -1470,14 +1471,352 @@ $('#installGuideBtn').addEventListener('click', () => isStandalone() ? toast('�
   if (!isStandalone() && !never && !shown && touch) setTimeout(openGuide, 1200);
 })();
 
+// ===== 資訊：旅伴分享釜山 / 福岡的旅遊資訊（照片、必去、自動整理、附近提醒）=====
+const INFO_CAT = { food: '美食', drug: '藥妝', shop: '購物', spot: '景點', move: '交通', stay: '住宿', tip: '小撇步', other: '其他' };
+const CITY_CENTER = { busan: [35.1796, 129.0756], fukuoka: [33.5902, 130.4017] };
+// 依序比對，先中的先用
+const CAT_WORDS = [
+  ['stay', /飯店|民宿|旅館|旅社|住宿|hotel|airbnb|hostel|check-?in|入住/i],
+  ['move', /交通|地鐵|電車|巴士|公車|機場|車站|ktx|subway|bus|train|jr|渡輪|船票|計程車|taxi|悠遊卡|t-?money|交通卡/i],
+  ['drug', /藥妝|藥局|松本清|matsukiyo|sundrug|cosmos|olive ?young|面膜|保養|化妝|彩妝|美妝|drugstore/i],
+  ['shop', /購物|百貨|超市|免稅|outlet|mall|唐吉訶德|don ?quijote|伴手禮|逛街/i],
+  ['food', /吃|餐|食|烤肉|拉麵|ramen|海鮮|咖啡|cafe|coffee|restaurant|bbq|豬肉湯飯|屋台|居酒屋|甜點|早午餐|小吃|맛집|燒肉|壽司|冰/i],
+  ['spot', /景點|公園|神社|寺|塔|海灘|海邊|市場|博物館|展望|夜景|文化村|纜車|步道|海雲台|太宰府|park|temple|shrine|beach|museum|tower/i],
+];
+const CITY_WORDS = [
+  ['busan', /釜山|busan|부산|海雲台|haeundae|西面|南浦|甘川|廣安里|札嘎其|梨大|影島|billion/i],
+  ['fukuoka', /福岡|fukuoka|博多|hakata|天神|中洲|太宰府|大濠|糸島|柳川|門司|キャナル|canal city/i],
+];
+const guessWord = (table, text) => table.find(([, re]) => re.test(text))?.[0] || '';
+const hav = (a, b) => {
+  const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLn = (b.lng - a.lng) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const cityByPos = p => {
+  let best = '', best_d = 80000;
+  for (const [c, [lat, lng]] of Object.entries(CITY_CENTER)) { const d = hav(p, { lat, lng }); if (d < best_d) { best_d = d; best = c; } }
+  return best;
+};
+// Google 地圖網址裡的座標 / 店名
+function parseLatLng(s) {
+  s = String(s || '');
+  const m = /@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/.exec(s) || /!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(s)
+    || /[?&](?:q|ll|query|destination)=(-?\d{1,3}\.\d+)(?:,|%2C)(-?\d{1,3}\.\d+)/i.exec(s);
+  if (!m) return null;
+  const lat = +m[1], lng = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+function placeFromMapUrl(s) {
+  const m = /google\.[a-z.]+\/maps\/place\/([^/@?]+)/i.exec(s || '');
+  if (!m) return '';
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch { return ''; }
+}
+const hasPos = x => x && x.lat != null && x.lng != null && isFinite(x.lat) && isFinite(x.lng);
+// 自動辨識：沒選城市 / 分類就依文字、網址、座標判斷
+function autoInfo(f) {
+  const text = `${f.title} ${f.note} ${f.url}`;
+  const own = f.lat !== '' && f.lng !== '' && f.lat != null && f.lng != null && isFinite(+f.lat) && isFinite(+f.lng) ? { lat: +f.lat, lng: +f.lng } : null;
+  const pos = own || parseLatLng(f.url) || parseLatLng(f.note);
+  return {
+    pos,
+    city: f.city || (pos && cityByPos(pos)) || guessWord(CITY_WORDS, text),
+    cat: f.cat || guessWord(CAT_WORDS, text) || 'other',
+    title: f.title || placeFromMapUrl(f.url),
+  };
+}
+
+// --- 照片：縮圖 + 大圖各存一份到雲端（photos/{代碼}），內容在本機也會快取 ---
+const photoMem = {};
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('tl-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbGet = k => idb().then(d => new Promise(res => { const q = d.transaction('p').objectStore('p').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(); })).catch(() => undefined);
+const idbSet = (k, v) => idb().then(d => { d.transaction('p', 'readwrite').objectStore('p').put(v, k); }).catch(() => {});
+async function photoGet(id) {
+  if (photoMem[id]) return photoMem[id];
+  let v = await idbGet(id);
+  if (!v) {
+    const { F, store } = await fb();
+    const s = await F.getDoc(F.doc(store, 'photos', id));
+    v = s.exists() ? s.data().d : null;
+    if (v) idbSet(id, v);
+  }
+  if (v) photoMem[id] = v;
+  return v;
+}
+function hydratePhotos(root) {
+  $$('img[data-pid]:not([src])', root).forEach(img => photoGet(img.dataset.pid + 't').then(v => { if (v) img.src = v; }).catch(() => {}));
+}
+function shrink(file, max, q) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * r)); c.height = Math.max(1, Math.round(img.height * r));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+async function uploadPhoto(file) {
+  let full = await shrink(file, 1280, 0.72);
+  if (full.length > 800000) full = await shrink(file, 960, 0.6);
+  const thumb = await shrink(file, 360, 0.7);
+  const pid = newCode(), { F, store } = await fb(), at = Date.now();
+  await withTimeout(Promise.all([
+    F.setDoc(F.doc(store, 'photos', pid), { d: full, at }),
+    F.setDoc(F.doc(store, 'photos', pid + 't'), { d: thumb, at }),
+  ]), 25000);
+  photoMem[pid] = full; photoMem[pid + 't'] = thumb;
+  idbSet(pid, full); idbSet(pid + 't', thumb);
+  return pid;
+}
+// 照片裡的 GPS（拍照時有開定位才有）
+async function exifGps(file) {
+  try {
+    const v = new DataView(await file.slice(0, 262144).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o < v.byteLength - 4) {
+      const m = v.getUint16(o), len = v.getUint16(o + 2);
+      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+        const t = o + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+        const ifd = t + u32(t + 4);
+        let gps = 0;
+        for (let i = 0, n = u16(ifd); i < n; i++) { const e = ifd + 2 + i * 12; if (u16(e) === 0x8825) gps = t + u32(e + 8); }
+        if (!gps) return null;
+        const g = {}, rat = p => u32(p) / (u32(p + 4) || 1);
+        for (let i = 0, n = u16(gps); i < n; i++) {
+          const e = gps + 2 + i * 12, tag = u16(e);
+          if (tag === 1 || tag === 3) g[tag] = String.fromCharCode(v.getUint8(e + 8));
+          else if (tag === 2 || tag === 4) { const p = t + u32(e + 8); g[tag] = rat(p) + rat(p + 8) / 60 + rat(p + 16) / 3600; }
+        }
+        if (g[2] == null || g[4] == null) return null;
+        const lat = g[1] === 'S' ? -g[2] : g[2], lng = g[3] === 'W' ? -g[4] : g[4];
+        return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng) ? { lat, lng } : null;
+      }
+      o += 2 + len;
+    }
+  } catch {}
+  return null;
+}
+
+// --- 介面 ---
+let infoCity = 'all', infoCat = 'all', infoMust = false, infoPhotos = [];
+const infoForm = $('#infoForm');
+function openInfoForm(open = true) {
+  infoForm.classList.toggle('collapsed', !open);
+  const b = $('#infoAddToggle');
+  b.classList.toggle('open', open);
+  b.innerHTML = open ? `${ic('x')} 收起` : `${ic('plus')} 分享旅遊資訊`;
+}
+function renderInfoPhotoPrev() {
+  $('#infoPhotoPrev').innerHTML = infoPhotos.map((id, i) =>
+    `<span class="ip-w"><img class="iph" data-pid="${id}" alt="" ${photoMem[id + 't'] ? `src="${photoMem[id + 't']}"` : ''}><button type="button" class="ip-x" data-rm="${i}" title="移除">${ic('x')}</button></span>`).join('');
+  hydratePhotos($('#infoPhotoPrev'));
+  $('#infoSplitRow').hidden = infoPhotos.length < 2 || !!infoForm.elements.id.value;
+}
+function infoAutoHint() {
+  const f = Object.fromEntries(new FormData(infoForm));
+  if (!(f.title || f.note || f.url) && !infoPhotos.length && f.lat === '') { $('#infoAuto').textContent = ''; return; }
+  const a = autoInfo(f);
+  const bits = [a.city ? CITY[a.city].name : '城市未判斷', INFO_CAT[a.cat], a.pos ? '已抓到位置' : ''].filter(Boolean);
+  $('#infoAuto').textContent = `自動整理：${bits.join('・')}`;
+}
+['input', 'change'].forEach(ev => infoForm.addEventListener(ev, infoAutoHint));
+function resetInfoForm() {
+  infoForm.reset();
+  infoForm.elements.id.value = ''; infoForm.elements.lat.value = ''; infoForm.elements.lng.value = '';
+  infoPhotos = []; renderInfoPhotoPrev(); infoAutoHint();
+  $('#infoFormTitle').textContent = '分享旅遊資訊'; $('#infoSubmit').textContent = '分享'; $('#infoCancel').hidden = true;
+  try { const by = localStorage.getItem('tl-by'); if (by && [...infoForm.elements.by.options].some(o => o.value === by)) infoForm.elements.by.value = by; } catch {}
+}
+$('#infoAddToggle').addEventListener('click', () => openInfoForm(infoForm.classList.contains('collapsed')));
+$('#infoCancel').addEventListener('click', () => { resetInfoForm(); openInfoForm(false); });
+$('#infoPhotoPrev').addEventListener('click', e => {
+  const i = e.target.closest('[data-rm]')?.dataset.rm;
+  if (i != null) { infoPhotos.splice(+i, 1); renderInfoPhotoPrev(); }
+});
+$('#infoPhotoInput').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  const st = $('#infoUpStatus');
+  for (const [i, file] of files.entries()) {
+    if (infoPhotos.length >= 6) { toast('一則最多 6 張照片'); break; }
+    st.textContent = `上傳中 ${i + 1} / ${files.length}…`;
+    try {
+      if (infoForm.elements.lat.value === '') {
+        const g = await exifGps(file);
+        if (g) { infoForm.elements.lat.value = g.lat.toFixed(6); infoForm.elements.lng.value = g.lng.toFixed(6); toast('從照片抓到拍攝位置'); }
+      }
+      infoPhotos.push(await uploadPhoto(file));
+      renderInfoPhotoPrev(); infoAutoHint();
+    } catch { toast('照片上傳失敗，請確認網路後再試'); }
+  }
+  st.textContent = '';
+});
+$('#infoLocBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) return toast('這個瀏覽器不支援定位');
+  toast('定位中…');
+  navigator.geolocation.getCurrentPosition(p => {
+    infoForm.elements.lat.value = p.coords.latitude.toFixed(6); infoForm.elements.lng.value = p.coords.longitude.toFixed(6);
+    infoAutoHint(); toast('已標記目前位置');
+  }, () => toast('抓不到位置，請允許定位權限'), { enableHighAccuracy: true, timeout: 15000 });
+});
+infoForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(infoForm)), t = trip();
+  for (const k of ['title', 'url', 'note']) f[k] = (f[k] || '').trim();
+  if (f.url && !/^https?:\/\//i.test(f.url)) f.url = 'https://' + f.url;
+  const a = autoInfo(f);
+  if (!a.title) return toast('請填名稱（貼 Google 地圖網址也可以自動帶入）');
+  const old = f.id ? t.info.find(x => x.id === f.id) : null;
+  const rec = { city: a.city, cat: a.cat, title: a.title, url: f.url, note: f.note, by: f.by || '', must: !!f.must,
+    photos: [...infoPhotos], at: old?.at || Date.now(), ...(a.pos ? { lat: +a.pos.lat.toFixed(6), lng: +a.pos.lng.toFixed(6) } : {}), ...(old?.done ? { done: true } : {}) };
+  try { localStorage.setItem('tl-by', rec.by); } catch {}
+  if (old) { for (const k of Object.keys(old)) if (k !== 'id') delete old[k]; Object.assign(old, rec); }
+  else if (f.split && infoPhotos.length > 1) infoPhotos.forEach((pid, i) => t.info.unshift({ id: uid(), ...rec, title: `${rec.title} ${i + 1}`, photos: [pid], at: rec.at + i }));
+  else t.info.unshift({ id: uid(), ...rec });
+  save(); resetInfoForm(); openInfoForm(false); render();
+  toast(`已分享「${esc(rec.title)}」${rec.city ? '・' + CITY[rec.city].name : ''}・${INFO_CAT[rec.cat]}`);
+});
+function infoCard(x) {
+  const pchip = (h, c = '') => h ? `<span class="pchip ${c}">${h}</span>` : '';
+  const photos = (x.photos || []).map(id => `<img class="iph" data-pid="${id}" alt="" ${photoMem[id + 't'] ? `src="${photoMem[id + 't']}"` : ''}>`).join('');
+  const map = hasPos(x) ? `<a href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener">${ic('pin')}地圖位置</a>` : '';
+  return `<div class="item pi info ${x.must ? 'must' : ''} ${x.done ? 'visited' : ''}" data-id="${x.id}">
+    <div class="pbody">
+      <div class="ptitle">${linkify(x.title)}</div>
+      <div class="pmeta">${pchip(x.must ? '必去' : '', 'must-chip')}${pchip(x.done ? '去過了' : '', 'soft')}${CITY[x.city] ? pchip(`<i class="dot ${x.city}"></i>${CITY[x.city].name}`) : ''}${pchip(INFO_CAT[x.cat] || '其他', 'mode')}</div>
+      ${photos ? `<div class="iphotos">${photos}</div>` : ''}
+      ${map || x.url ? `<div class="plinks">${map}${x.url ? linkify(x.url) : ''}</div>` : ''}
+      ${x.note ? `<div class="pnote">${linkify(x.note)}</div>` : ''}
+      <div class="pwho">${x.by ? esc(memberName(x.by)) + '・' : ''}${timeAgo(x.at)}</div>
+    </div>
+    <div class="info-side">
+      <label class="must-tog"><input type="checkbox" data-must ${x.must ? 'checked' : ''}>必去</label>
+      ${planBtns}
+    </div>
+  </div>`;
+}
+function renderInfo() {
+  const t = trip(), all = [...t.info].sort((a, b) => (b.at || 0) - (a.at || 0));
+  const n = c => all.filter(x => c === 'all' || x.city === c).length;
+  const inCity = all.filter(x => infoCity === 'all' || x.city === infoCity);
+  const albums = Object.keys(INFO_CAT).map(c => {
+    const xs = inCity.filter(x => x.cat === c), cover = xs.flatMap(x => x.photos || [])[0];
+    return { c, n: xs.length, cover, must: xs.filter(x => x.must).length };
+  }).filter(a => a.n);
+  $('#infoAlbums').innerHTML = !all.length ? '' : infoCat !== 'all'
+    ? `<button type="button" class="album-back" data-icat="all">${ic('x')} 回到全部相簿・${INFO_CAT[infoCat]}</button>`
+    : `<div class="albums">${albums.map(a => `<button type="button" class="album" data-icat="${a.c}">
+        <span class="al-cover">${a.cover ? `<img class="iph" data-pid="${a.cover}" alt="" ${photoMem[a.cover + 't'] ? `src="${photoMem[a.cover + 't']}"` : ''}>` : `<b>${INFO_CAT[a.c][0]}</b>`}</span>
+        <span class="al-name">${INFO_CAT[a.c]}</span><small>${a.n} 則${a.must ? `・必去 ${a.must}` : ''}</small></button>`).join('')}</div>`;
+  hydratePhotos($('#infoAlbums'));
+  $('#infoFilter').innerHTML = all.length ? [['all', '全部'], ['busan', '釜山'], ['fukuoka', '福岡']]
+    .map(([v, l]) => `<button type="button" data-icity="${v}" class="${infoCity === v ? 'on' : ''}">${l}<small>${n(v)}</small></button>`).join('')
+    + `<button type="button" data-imust class="${infoMust ? 'on' : ''}">只看必去<small>${all.filter(x => x.must).length}</small></button>` : '';
+  const list = all.filter(x => (infoCity === 'all' || x.city === infoCity) && (infoCat === 'all' || x.cat === infoCat) && (!infoMust || x.must));
+  $('#infoList').innerHTML = list.map(infoCard).join('') ||
+    (all.length ? empty('這個分類還沒有資訊', 'compass') : empty('還沒有人分享資訊～<br>把想去的店、景點、照片丟進來吧！', 'torii'));
+  hydratePhotos($('#infoList'));
+  const on = geoOn();
+  $('#infoNearbyHint').innerHTML = `<div class="geo-bar">${ic('pin')}<span>${on ? '附近提醒：已開啟（走到有座標的「必去」附近，首頁會跳出來；app 開著才偵測）' : '開啟附近提醒：走到有座標的「必去」附近，首頁會跳出來'}</span><button type="button" data-geo class="${on ? 'ghost' : ''}">${on ? '關閉' : '開啟'}</button></div>`;
+  const sel = infoForm.elements.by;
+  if (sel && !sel.value) { try { const by = localStorage.getItem('tl-by'); if (by && [...sel.options].some(o => o.value === by)) sel.value = by; } catch {} }
+}
+$('#infoFilter').addEventListener('click', e => {
+  const c = e.target.closest('[data-icity]')?.dataset.icity;
+  if (c) infoCity = c; else if (e.target.closest('[data-imust]')) infoMust = !infoMust; else return;
+  renderInfo();
+});
+$('#infoAlbums').addEventListener('click', e => {
+  const c = e.target.closest('[data-icat]')?.dataset.icat;
+  if (!c) return;
+  infoCat = c; renderInfo(); if (c !== 'all') scrollToEl($('#infoFilter'));
+});
+$('#infoList').addEventListener('click', e => {
+  const id = e.target.closest('[data-id]')?.dataset.id, t = trip(), x = id && t.info.find(y => y.id === id);
+  if (e.target.closest('.iph')) return openLightbox(e.target.closest('.iph').dataset.pid);
+  if (!x) return;
+  if (e.target.matches('.del')) removeWithUndo('info', id, x.title);
+  else if (e.target.matches('.edit')) {
+    const el = infoForm.elements;
+    for (const k of ['city', 'cat', 'title', 'url', 'note', 'by', 'id']) el[k].value = x[k] || '';
+    el.lat.value = hasPos(x) ? x.lat : ''; el.lng.value = hasPos(x) ? x.lng : ''; el.must.checked = !!x.must;
+    infoPhotos = [...(x.photos || [])]; renderInfoPhotoPrev(); infoAutoHint();
+    $('#infoFormTitle').textContent = '編輯資訊'; $('#infoSubmit').textContent = '更新'; $('#infoCancel').hidden = false;
+    openInfoForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+$('#infoList').addEventListener('change', e => {
+  if (!e.target.matches('[data-must]')) return;
+  const x = trip().info.find(y => y.id === e.target.closest('[data-id]').dataset.id);
+  if (x) { x.must = e.target.checked; if (!x.must) delete x.done; save(); render(); toast(x.must ? '已加入必去清單' : '已取消必去'); }
+});
+async function openLightbox(pid) {
+  const box = $('#lightbox'), img = $('#lightbox img');
+  img.src = photoMem[pid + 't'] || ''; box.hidden = false;
+  try { const full = await photoGet(pid); if (full && !box.hidden) img.src = full; } catch {}
+}
+$('#lightbox').addEventListener('click', () => { $('#lightbox').hidden = true; });
+
+// --- 附近提醒：打開 app 時偵測，走到有座標的「必去」附近，首頁會跳出卡片 ---
+const NEAR_M = 400, geo = { watch: null, pos: null, told: new Set() };
+function geoOn() { try { return localStorage.getItem('tl-geo') === '1'; } catch { return false; } }
+function geoStart() {
+  if (!navigator.geolocation || geo.watch != null) return;
+  geo.watch = navigator.geolocation.watchPosition(p => {
+    geo.pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    nearbyList().forEach(({ x }) => {
+      if (geo.told.has(x.id)) return;
+      geo.told.add(x.id); toast(`附近有必去的地方：${esc(x.title)}`); navigator.vibrate?.([80, 60, 80]);
+    });
+    renderLive();
+  }, err => {
+    if (err.code === 1) { try { localStorage.setItem('tl-geo', '0'); } catch {} geoStop(); toast('沒有定位權限，附近提醒已關閉'); renderInfo(); }
+  }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+}
+function geoStop() { if (geo.watch != null) navigator.geolocation.clearWatch(geo.watch); geo.watch = null; geo.pos = null; renderLive(); }
+function nearbyList() {
+  if (!geo.pos) return [];
+  return trip().info.filter(x => x.must && !x.done && hasPos(x)).map(x => ({ x, d: hav(geo.pos, x) })).filter(o => o.d <= NEAR_M).sort((a, b) => a.d - b.d);
+}
+function nearbyHtml() {
+  return nearbyList().map(({ x, d }) => `<div class="near-card" data-id="${x.id}">
+    <div class="near-top">${ic('pin')}<b>你附近有必去的地方</b><span class="near-d">${d < 1000 ? Math.round(d) + ' 公尺' : (d / 1000).toFixed(1) + ' 公里'}</span></div>
+    <div class="near-title">${linkify(x.title)}</div>
+    ${x.note ? `<div class="pnote">${linkify(x.note)}</div>` : ''}
+    ${(x.photos || []).length ? `<div class="iphotos"><img class="iph" data-pid="${x.photos[0]}" alt="" ${photoMem[x.photos[0] + 't'] ? `src="${photoMem[x.photos[0] + 't']}"` : ''}></div>` : ''}
+    <div class="near-btns"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}" target="_blank" rel="noopener">導航</a><button type="button" data-near-done>去過了</button></div>
+  </div>`).join('');
+}
+$('#infoNearbyHint').addEventListener('click', e => {
+  if (!e.target.closest('[data-geo]')) return;
+  const on = !geoOn();
+  try { localStorage.setItem('tl-geo', on ? '1' : '0'); } catch {}
+  if (on) { geoStart(); toast('附近提醒已開啟，請允許定位權限'); } else { geoStop(); toast('附近提醒已關閉'); }
+  renderInfo();
+});
+$('#nearBox').addEventListener('click', e => {
+  if (!e.target.closest('[data-near-done]')) return;
+  const x = trip().info.find(y => y.id === e.target.closest('[data-id]').dataset.id);
+  if (x) { x.done = true; save(); render(); }
+});
+if (geoOn()) geoStart();
+
 resetForms();
+resetInfoForm();
+openInfoForm(false);
 openPlanForm(false);
 cloudInit();
 navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261212190107';
+const APP_VERSION = '20261212190939';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

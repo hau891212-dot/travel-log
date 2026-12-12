@@ -20,6 +20,15 @@ service cloud.firestore {
         && request.resource.data.codes.size() < 300;
       allow delete, list: if false;
     }
+    // 資訊分頁的照片：每張縮圖 / 大圖各一份，只能新增、不能改或刪、不能列出
+    match /photos/{id} {
+      allow get: if id.size() >= 20;
+      allow create: if id.size() >= 20
+        && request.resource.data.keys().hasOnly(['d', 'at'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() < 900000;
+      allow update, delete, list: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
