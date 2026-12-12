@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212191243">
+<link rel="stylesheet" href="style.css?v=20261212191614">
 </head>
 <body>
 <!-- 開場動畫：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
@@ -388,6 +388,7 @@
       <label class="btn ghost photo-pick"><svg class="ic"><use href="#ic-plus"/></svg> 加照片（最多 6 張）<input type="file" accept="image/*" multiple hidden id="infoPhotoInput"></label>
       <div class="muted small" id="infoUpStatus"></div>
       <label class="must-row" id="infoSplitRow" hidden><input type="checkbox" name="split"> 每張照片各存成一則（一次丟一整批時用）</label>
+      <button type="button" id="infoAiBtn" hidden><svg class="ic"><use href="#ic-sparkle"/></svg> 用 AI 辨識照片並整理</button>
       <button type="button" class="ghost" id="infoLocBtn"><svg class="ic"><use href="#ic-pin"/></svg> 標記我現在的位置</button>
       <div class="preview" id="infoAuto"></div>
       <label class="must-row"><input type="checkbox" name="must"> 必去（走到附近時，首頁會提醒）</label>
@@ -573,6 +574,6 @@
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
-<script src="app.js?v=20261212191243"></script>
+<script src="app.js?v=20261212191614"></script>
 </body>
 </html>

@@ -1194,3 +1194,4 @@ a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
 .geo-foot { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
 .geo-foot:empty { display: none; }
 .geo-foot button.link { min-height: 0; padding: 0 6px; background: none; border: 0; box-shadow: none; color: var(--sea-deep); text-decoration: underline; font-size: 13px; }
+#infoForm #infoAiBtn { grid-column: 1 / -1; background: var(--yellow); display: flex; align-items: center; justify-content: center; gap: 6px; } #infoAiBtn[hidden] { display: none; } #infoAiBtn:disabled { opacity: .6; }
