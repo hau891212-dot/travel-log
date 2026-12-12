@@ -1605,7 +1605,7 @@ async function exifGps(file) {
 }
 
 // --- 介面 ---
-let infoCity = 'all', infoCat = 'all', infoMust = false, infoPhotos = [];
+let infoCity = 'busan', infoCat = 'all', infoMust = false, infoPhotos = [];
 const infoForm = $('#infoForm');
 function openInfoForm(open = true) {
   infoForm.classList.toggle('collapsed', !open);
@@ -1631,6 +1631,7 @@ function resetInfoForm() {
   infoForm.reset();
   infoForm.elements.id.value = ''; infoForm.elements.lat.value = ''; infoForm.elements.lng.value = '';
   infoPhotos = []; renderInfoPhotoPrev(); infoAutoHint();
+  if (CITY[infoCity]) infoForm.elements.city.value = infoCity;
   $('#infoFormTitle').textContent = '分享旅遊資訊'; $('#infoSubmit').textContent = '分享'; $('#infoCancel').hidden = true;
   try { const by = localStorage.getItem('tl-by'); if (by && [...infoForm.elements.by.options].some(o => o.value === by)) infoForm.elements.by.value = by; } catch {}
 }
@@ -1679,6 +1680,7 @@ infoForm.addEventListener('submit', e => {
   if (old) { for (const k of Object.keys(old)) if (k !== 'id') delete old[k]; Object.assign(old, rec); }
   else if (f.split && infoPhotos.length > 1) infoPhotos.forEach((pid, i) => t.info.unshift({ id: uid(), ...rec, title: `${rec.title} ${i + 1}`, photos: [pid], at: rec.at + i }));
   else t.info.unshift({ id: uid(), ...rec });
+  if (rec.city) { infoCity = rec.city; infoCat = 'all'; infoMust = false; } else infoCity = 'none';
   save(); resetInfoForm(); openInfoForm(false); render();
   toast(`已分享「${esc(rec.title)}」${rec.city ? '・' + CITY[rec.city].name : ''}・${INFO_CAT[rec.cat]}`);
 });
@@ -1703,34 +1705,44 @@ function infoCard(x) {
 }
 function renderInfo() {
   const t = trip(), all = [...t.info].sort((a, b) => (b.at || 0) - (a.at || 0));
-  const n = c => all.filter(x => c === 'all' || x.city === c).length;
-  const inCity = all.filter(x => infoCity === 'all' || x.city === infoCity);
+  const ck = x => x.city || 'none';
+  const n = c => all.filter(x => ck(x) === c).length;
+  // 釜山、福岡各一頁；還沒辨識出城市的放在「未分類」
+  const pages = [['busan', '釜山'], ['fukuoka', '福岡'], ...(n('none') ? [['none', '未分類']] : [])];
+  if (!pages.some(([v]) => v === infoCity)) infoCity = 'busan';
+  const inCity = all.filter(x => ck(x) === infoCity);
   const albums = Object.keys(INFO_CAT).map(c => {
     const xs = inCity.filter(x => x.cat === c), cover = xs.flatMap(x => x.photos || [])[0];
     return { c, n: xs.length, cover, must: xs.filter(x => x.must).length };
   }).filter(a => a.n);
-  $('#infoAlbums').innerHTML = !all.length ? '' : infoCat !== 'all'
+  $('#infoAlbums').innerHTML = !inCity.length ? '' : infoCat !== 'all'
     ? `<button type="button" class="album-back" data-icat="all">${ic('x')} 回到全部相簿・${INFO_CAT[infoCat]}</button>`
     : `<div class="albums">${albums.map(a => `<button type="button" class="album" data-icat="${a.c}">
         <span class="al-cover">${a.cover ? `<img class="iph" data-pid="${a.cover}" alt="" ${photoMem[a.cover + 't'] ? `src="${photoMem[a.cover + 't']}"` : ''}>` : `<b>${INFO_CAT[a.c][0]}</b>`}</span>
         <span class="al-name">${INFO_CAT[a.c]}</span><small>${a.n} 則${a.must ? `・必去 ${a.must}` : ''}</small></button>`).join('')}</div>`;
   hydratePhotos($('#infoAlbums'));
-  $('#infoFilter').innerHTML = all.length ? [['all', '全部'], ['busan', '釜山'], ['fukuoka', '福岡']]
-    .map(([v, l]) => `<button type="button" data-icity="${v}" class="${infoCity === v ? 'on' : ''}">${l}<small>${n(v)}</small></button>`).join('')
-    + `<button type="button" data-imust class="${infoMust ? 'on' : ''}">只看必去<small>${all.filter(x => x.must).length}</small></button>` : '';
-  const list = all.filter(x => (infoCity === 'all' || x.city === infoCity) && (infoCat === 'all' || x.cat === infoCat) && (!infoMust || x.must));
+  $('#infoPages').innerHTML = pages.map(([v, l]) => `<button type="button" data-icity="${v}" class="${infoCity === v ? 'on' : ''}">${CITY[v] ? CITY[v].flag : ''}${l}<small>${n(v)}</small></button>`).join('');
+  $('#infoFilter').innerHTML = inCity.length ? `<button type="button" data-imust class="${infoMust ? 'on' : ''}">只看必去<small>${inCity.filter(x => x.must).length}</small></button>` : '';
+  const list = inCity.filter(x => (infoCat === 'all' || x.cat === infoCat) && (!infoMust || x.must));
+  const cname = CITY[infoCity]?.name || '';
   $('#infoList').innerHTML = list.map(infoCard).join('') ||
-    (all.length ? empty('這個分類還沒有資訊', 'compass') : empty('還沒有人分享資訊～<br>把想去的店、景點、照片丟進來吧！', 'torii'));
+    (inCity.length ? empty('這個分類還沒有資訊', 'compass') : empty(`${cname}還沒有人分享資訊～<br>把想去的店、景點、照片丟進來吧！`, 'torii'));
   hydratePhotos($('#infoList'));
   const on = geoOn();
   $('#infoNearbyHint').innerHTML = `<div class="geo-bar">${ic('pin')}<span>${on ? '附近提醒：已開啟（走到有座標的「必去」附近，首頁會跳出來；app 開著才偵測）' : '開啟附近提醒：走到有座標的「必去」附近，首頁會跳出來'}</span><button type="button" data-geo class="${on ? 'ghost' : ''}">${on ? '關閉' : '開啟'}</button></div>`;
   const sel = infoForm.elements.by;
   if (sel && !sel.value) { try { const by = localStorage.getItem('tl-by'); if (by && [...sel.options].some(o => o.value === by)) sel.value = by; } catch {} }
 }
-$('#infoFilter').addEventListener('click', e => {
+$('#infoPages').addEventListener('click', e => {
   const c = e.target.closest('[data-icity]')?.dataset.icity;
-  if (c) infoCity = c; else if (e.target.closest('[data-imust]')) infoMust = !infoMust; else return;
+  if (!c || c === infoCity) return;
+  infoCity = c; infoCat = 'all'; infoMust = false;
+  if (!infoForm.elements.id.value && CITY[c] && ['', 'busan', 'fukuoka'].includes(infoForm.elements.city.value)) infoForm.elements.city.value = c;
   renderInfo();
+});
+$('#infoFilter').addEventListener('click', e => {
+  if (!e.target.closest('[data-imust]')) return;
+  infoMust = !infoMust; renderInfo();
 });
 $('#infoAlbums').addEventListener('click', e => {
   const c = e.target.closest('[data-icat]')?.dataset.icat;
@@ -1816,7 +1828,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261212190939';
+const APP_VERSION = '20261212191038';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
