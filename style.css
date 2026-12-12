@@ -1195,3 +1195,12 @@ a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
 .geo-foot:empty { display: none; }
 .geo-foot button.link { min-height: 0; padding: 0 6px; background: none; border: 0; box-shadow: none; color: var(--sea-deep); text-decoration: underline; font-size: 13px; }
 #infoForm #infoAiBtn { grid-column: 1 / -1; background: var(--yellow); display: flex; align-items: center; justify-content: center; gap: 6px; } #infoAiBtn[hidden] { display: none; } #infoAiBtn:disabled { opacity: .6; }
+
+/* 資訊頁最上方：直接上傳照片 */
+.photo-top { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 64px; margin: 0 0 12px; padding: 10px 14px; cursor: pointer; text-align: left;
+  background: var(--yellow); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: var(--shadow); font-size: 20px; }
+.photo-top .ic { width: 30px; height: 30px; flex: none; }
+.photo-top span { display: flex; flex-direction: column; line-height: 1.25; }
+.photo-top small { font-size: 13px; color: var(--muted); }
+.photo-top:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+#infoForm #infoUpStatus:empty { display: none; }

@@ -1631,7 +1631,7 @@ function infoAutoHint() {
 function resetInfoForm() {
   infoForm.reset();
   infoForm.elements.id.value = ''; infoForm.elements.lat.value = ''; infoForm.elements.lng.value = '';
-  infoPhotos = []; renderInfoPhotoPrev(); infoAutoHint();
+  infoPhotos = []; infoAiDone = false; renderInfoPhotoPrev(); infoAutoHint();
   if (CITY[infoCity]) infoForm.elements.city.value = infoCity;
   $('#infoFormTitle').textContent = '分享旅遊資訊'; $('#infoSubmit').textContent = '分享'; $('#infoCancel').hidden = true;
   try { const by = localStorage.getItem('tl-by'); if (by && [...infoForm.elements.by.options].some(o => o.value === by)) infoForm.elements.by.value = by; } catch {}
@@ -1644,7 +1644,9 @@ $('#infoPhotoPrev').addEventListener('click', e => {
 });
 $('#infoPhotoInput').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = '';
-  const st = $('#infoUpStatus');
+  if (!files.length) return;
+  const st = $('#infoUpStatus'), added = infoPhotos.length;
+  openInfoForm(true); infoForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
   for (const [i, file] of files.entries()) {
     if (infoPhotos.length >= 6) { toast('一則最多 6 張照片'); break; }
     st.textContent = `上傳中 ${i + 1} / ${files.length}…`;
@@ -1658,29 +1660,37 @@ $('#infoPhotoInput').addEventListener('change', async e => {
     } catch { toast('照片上傳失敗，請確認網路後再試'); }
   }
   st.textContent = '';
+  // 選完照片就自動辨識（新增時才自動；編輯舊資料請按按鈕）
+  if (infoPhotos.length > added && !infoForm.elements.id.value && !infoAiDone) { infoAiDone = true; aiRecognize(true); }
 });
 // --- AI 辨識照片：把照片送到雲端函式，由 Claude 看圖後回傳名稱 / 城市 / 分類 / 重點整理 ---
 const AI_URL = 'https://asia-east1-travel-log-hkj5c.cloudfunctions.net/recognize';
-$('#infoAiBtn').addEventListener('click', async () => {
+let infoAiDone = false;
+async function aiRecognize(auto = false) {
   const code = trip().sync, btn = $('#infoAiBtn'), st = $('#infoUpStatus');
-  if (!code) return toast('這個旅程還沒同步到雲端，同步完成後再試');
-  if (!infoPhotos.length) return toast('請先加照片');
+  if (!code) { if (!auto) toast('這個旅程還沒同步到雲端，同步完成後再試'); return; }
+  if (!infoPhotos.length) { if (!auto) toast('請先加照片'); return; }
   btn.disabled = true; st.textContent = 'AI 辨識中…（約 5–15 秒）';
   try {
     const images = [];
     for (const id of infoPhotos.slice(0, 3)) { const v = await photoGet(id); if (v) images.push(v); }
     const r = await withTimeout(fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, images }) }), 50000);
     if (r.status === 429) throw new Error('limit');
+    if (r.status === 402) throw new Error('credit');
     if (!r.ok) throw new Error('bad');
     const o = await r.json(), el = infoForm.elements;
     if (!el.title.value.trim() && o.title) el.title.value = o.title;
     if (o.note && !el.note.value.includes(o.note)) el.note.value = el.note.value.trim() ? `${el.note.value.trim()}\n${o.note}` : o.note;
     if (!el.city.value && o.city) el.city.value = o.city;
     if (!el.cat.value && o.cat) el.cat.value = o.cat;
-    infoAutoHint(); toast('AI 已整理好，確認內容後按「分享」');
-  } catch (e) { toast(e.message === 'limit' ? '今天的 AI 辨識次數用完了，明天再試' : 'AI 辨識失敗，請稍後再試'); }
-  finally { btn.disabled = false; st.textContent = ''; }
-});
+    infoAutoHint(); st.textContent = 'AI 已整理好，確認內容後按「分享」';
+  } catch (e) {
+    st.textContent = e.message === 'limit' ? '今天的 AI 辨識次數用完了，明天再試'
+      : e.message === 'credit' ? 'AI 額度用完了，請管理員儲值後再試（照片還是可以手動分享）'
+      : 'AI 辨識失敗，可以按上面的按鈕重試，或直接手動填寫';
+  } finally { btn.disabled = false; }
+}
+$('#infoAiBtn').addEventListener('click', () => aiRecognize(false));
 $('#infoLocBtn').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('這個瀏覽器不支援定位');
   toast('定位中…');
@@ -1869,7 +1879,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261212192628';
+const APP_VERSION = '20261212193036';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

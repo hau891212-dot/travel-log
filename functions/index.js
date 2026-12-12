@@ -69,7 +69,11 @@ exports.recognize = onRequest(
         headers: { 'x-api-key': KEY.value(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model: MODEL, max_tokens: 700, messages: [{ role: 'user', content }] }),
       });
-      if (!r.ok) { console.error('anthropic', r.status, (await r.text()).slice(0, 300)); return res.status(502).json({ error: 'upstream' }); }
+      if (!r.ok) {
+        const t = (await r.text()).slice(0, 300);
+        console.error('anthropic', r.status, t);
+        return res.status(/credit balance/i.test(t) ? 402 : 502).json({ error: /credit balance/i.test(t) ? 'credit' : 'upstream' });
+      }
       const data = await r.json();
       const out = parseResult((data.content || []).map(b => b.text || '').join(''));
       return out ? res.json(out) : res.status(502).json({ error: 'unparsable' });
