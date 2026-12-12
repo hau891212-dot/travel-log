@@ -1244,7 +1244,11 @@ async function cloudJoin(raw, silent = false) {
 }
 function autoUpload() {
   if (!cloud.spaceLoaded) return;
-  db.trips.forEach(t => { if (!t.sync && !untouched(t)) cloudStart(t); });
+  db.trips.forEach(t => {
+    if (!t.sync && !untouched(t)) cloudStart(t);
+    // 已有分享碼但沒登記進共用空間（例如當初登記失敗）：補登記，其他人打開才看得到
+    else if (t.sync && !db.sync[t.sync]?.reg && !untouched(t)) spaceSet('arrayUnion', t.sync).then(() => { (db.sync[t.sync] ||= {}).reg = true; save(true); }).catch(() => {});
+  });
 }
 function spaceInit() {
   if (cloud.space) return;
@@ -1252,8 +1256,11 @@ function spaceInit() {
   fb().then(({ F, store }) => {
     cloud.space = F.onSnapshot(F.doc(store, 'spaces', SPACE), snap => {
       const codes = snap.exists() ? snap.data().codes || [] : [];
+      // 共用空間被清空（codes 是空的）時，不是「有人刪掉旅程」，而是清單掉了：把本機已同步的旅程重新登記回去
+      const wiped = !codes.length && db.trips.some(t => t.sync && db.sync[t.sync]?.reg);
+      if (wiped) db.trips.forEach(t => { if (t.sync && db.sync[t.sync]?.reg) spaceSet('arrayUnion', t.sync).catch(() => {}); });
       // 別的手機刪掉的旅程，這邊也拿掉
-      for (const t of [...db.trips]) {
+      for (const t of wiped ? [] : [...db.trips]) {
         if (!t.sync) continue;
         const s = db.sync[t.sync] ||= {};
         if (codes.includes(t.sync)) { if (!s.reg) { s.reg = true; save(true); } }
@@ -1470,7 +1477,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261201094347';
+const APP_VERSION = '20261212190107';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
