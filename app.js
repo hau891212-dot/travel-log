@@ -1717,23 +1717,36 @@ infoForm.addEventListener('submit', e => {
   save(); resetInfoForm(); openInfoForm(false); render();
   toast(`已分享「${esc(rec.title)}」${rec.city ? '・' + CITY[rec.city].name : ''}・${INFO_CAT[rec.cat]}`);
 });
+const infoOpen = new Set(); // 目前展開的資訊（重畫時保持展開）
 function infoCard(x) {
+  const open = infoOpen.has(x.id);
   const pchip = (h, c = '') => h ? `<span class="pchip ${c}">${h}</span>` : '';
-  const photos = (x.photos || []).map(id => `<img class="iph" data-pid="${id}" alt="" ${photoMem[id + 't'] ? `src="${photoMem[id + 't']}"` : ''}>`).join('');
-  const map = hasPos(x) ? `<a href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener">${ic('pin')}地圖位置</a>` : '';
-  return `<div class="item pi info ${x.must ? 'must' : ''} ${x.done ? 'visited' : ''}" data-id="${x.id}">
-    <div class="pbody">
-      <div class="ptitle">${linkify(x.title)}</div>
-      <div class="pmeta">${pchip(x.must ? '必去' : '', 'must-chip')}${pchip(x.done ? '去過了' : '', 'soft')}${CITY[x.city] ? pchip(`<i class="dot ${x.city}"></i>${CITY[x.city].name}`) : ''}${pchip(INFO_CAT[x.cat] || '其他', 'mode')}</div>
-      ${photos ? `<div class="iphotos">${photos}</div>` : ''}
-      ${map || x.url ? `<div class="plinks">${map}${x.url ? linkify(x.url) : ''}</div>` : ''}
-      ${x.note ? `<div class="pnote">${linkify(x.note)}</div>` : ''}
-      <div class="pwho">${x.by ? esc(memberName(x.by)) + '・' : ''}${timeAgo(x.at)}</div>
+  let detail = '';
+  if (open) {
+    const photos = (x.photos || []).map(id => `<img class="iph" data-pid="${id}" alt="" ${photoMem[id + 't'] ? `src="${photoMem[id + 't']}"` : ''}>`).join('');
+    const map = hasPos(x) ? `<a href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener">${ic('pin')}地圖位置</a>` : '';
+    detail = `<div class="idetail">
+      <div class="pbody">
+        <div class="pmeta">${pchip(x.done ? '去過了' : '', 'soft')}${CITY[x.city] ? pchip(`<i class="dot ${x.city}"></i>${CITY[x.city].name}`) : ''}${pchip(INFO_CAT[x.cat] || '其他', 'mode')}</div>
+        ${photos ? `<div class="iphotos">${photos}</div>` : ''}
+        ${map || x.url ? `<div class="plinks">${map}${x.url ? linkify(x.url) : ''}</div>` : ''}
+        ${x.note ? `<div class="pnote">${linkify(x.note)}</div>` : ''}
+        <div class="pwho">${x.by ? esc(memberName(x.by)) + '・' : ''}${timeAgo(x.at)}</div>
+      </div>
+      <div class="info-side">
+        <label class="must-tog"><input type="checkbox" data-must ${x.must ? 'checked' : ''}>必去</label>
+        ${planBtns}
+      </div>
+    </div>`;
+  }
+  // 預設只顯示標題，點一下標題列才展開
+  return `<div class="item pi info ${x.must ? 'must' : ''} ${x.done ? 'visited' : ''} ${open ? 'open' : ''}" data-id="${x.id}">
+    <div class="ihead" role="button" tabindex="0" aria-expanded="${open}">
+      <span class="ptitle">${linkify(x.title)}</span>
+      ${x.must ? '<span class="pchip must-chip">必去</span>' : ''}
+      <span class="chev" aria-hidden="true"></span>
     </div>
-    <div class="info-side">
-      <label class="must-tog"><input type="checkbox" data-must ${x.must ? 'checked' : ''}>必去</label>
-      ${planBtns}
-    </div>
+    ${detail}
   </div>`;
 }
 function renderInfo() {
@@ -1790,6 +1803,8 @@ $('#infoList').addEventListener('click', e => {
   const id = e.target.closest('[data-id]')?.dataset.id, t = trip(), x = id && t.info.find(y => y.id === id);
   if (e.target.closest('.iph')) return openLightbox(e.target.closest('.iph').dataset.pid);
   if (!x) return;
+  if (e.target.closest('a')) return; // 點連結照常開啟，不要收合
+  if (e.target.closest('.ihead')) { infoOpen.has(id) ? infoOpen.delete(id) : infoOpen.add(id); return renderInfo(); }
   if (e.target.matches('.del')) removeWithUndo('info', id, x.title);
   else if (e.target.matches('.edit')) {
     const el = infoForm.elements;
@@ -1799,6 +1814,10 @@ $('#infoList').addEventListener('click', e => {
     $('#infoFormTitle').textContent = '編輯資訊'; $('#infoSubmit').textContent = '更新'; $('#infoCancel').hidden = false;
     openInfoForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+});
+$('#infoList').addEventListener('keydown', e => {
+  const h = e.target.closest?.('.ihead');
+  if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.click(); }
 });
 $('#infoList').addEventListener('change', e => {
   if (!e.target.matches('[data-must]')) return;
@@ -1879,7 +1898,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261212194922';
+const APP_VERSION = '20261212202303';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

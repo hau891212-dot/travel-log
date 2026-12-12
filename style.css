@@ -1204,3 +1204,14 @@ a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
 .photo-top small { font-size: 13px; color: var(--muted); }
 .photo-top:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 #infoForm #infoUpStatus:empty { display: none; }
+
+/* 資訊卡片：預設只有標題，點開才顯示細節 */
+.item.pi.info { display: block; padding: 0; }
+.ihead { display: flex; align-items: center; gap: 10px; padding: 14px 12px 14px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ihead:focus-visible { outline: 3px solid var(--sea-deep); outline-offset: -3px; border-radius: 12px; }
+.ihead .ptitle { flex: 1; min-width: 0; font-size: 18px; }
+.ihead .pchip { flex: none; }
+.ihead .chev { flex: none; width: 10px; height: 10px; margin: 0 4px 3px 2px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .2s; opacity: .6; }
+.item.info.open .chev { transform: rotate(-135deg); margin-bottom: -2px; }
+.idetail { display: flex; align-items: flex-start; gap: 10px; padding: 12px 8px 12px 14px; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+.item.info.open { box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 18%, transparent); }
