@@ -1190,3 +1190,7 @@ a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
 @keyframes spRise { from { transform: translateY(100%); } }
 @keyframes spBob { 50% { transform: translateY(-6px) rotate(3deg); } }
 @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
+.geo-bar.warn { background: color-mix(in srgb, var(--coral) 35%, #fff); }
+.geo-foot { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.geo-foot:empty { display: none; }
+.geo-foot button.link { min-height: 0; padding: 0 6px; background: none; border: 0; box-shadow: none; color: var(--sea-deep); text-decoration: underline; font-size: 13px; }

@@ -1728,8 +1728,12 @@ function renderInfo() {
   $('#infoList').innerHTML = list.map(infoCard).join('') ||
     (inCity.length ? empty('這個分類還沒有資訊', 'compass') : empty(`${cname}還沒有人分享資訊～<br>把想去的店、景點、照片丟進來吧！`, 'torii'));
   hydratePhotos($('#infoList'));
+  // 開啟後最上面的提醒就收起來，只在最底下留一個小小的關閉開關
   const on = geoOn();
-  $('#infoNearbyHint').innerHTML = `<div class="geo-bar">${ic('pin')}<span>${on ? '附近提醒：已開啟（走到有座標的「必去」附近，首頁會跳出來；app 開著才偵測）' : '開啟附近提醒：走到有座標的「必去」附近，首頁會跳出來'}</span><button type="button" data-geo class="${on ? 'ghost' : ''}">${on ? '關閉' : '開啟'}</button></div>`;
+  $('#infoNearbyHint').innerHTML = on ? '' : geo.denied
+    ? `<div class="geo-bar warn">${ic('pin')}<span>定位被關掉了，沒辦法跳出系統詢問。請到手機「設定 → 隱私權與安全性 → 定位服務」，把 Safari（或這個 app）改成「使用 App 期間」，再回來按重試。</span><button type="button" data-geo>重試</button></div>`
+    : `<div class="geo-bar">${ic('pin')}<span>開啟附近提醒：走到有座標的「必去」附近，首頁會跳出來</span><button type="button" data-geo>開啟</button></div>`;
+  $('#infoNearbyFoot').innerHTML = on ? `附近提醒：已開啟（app 開著才偵測）<button type="button" class="link" data-geo>關閉</button>` : '';
   const sel = infoForm.elements.by;
   if (sel && !sel.value) { try { const by = localStorage.getItem('tl-by'); if (by && [...sel.options].some(o => o.value === by)) sel.value = by; } catch {} }
 }
@@ -1776,7 +1780,7 @@ async function openLightbox(pid) {
 $('#lightbox').addEventListener('click', () => { $('#lightbox').hidden = true; });
 
 // --- 附近提醒：打開 app 時偵測，走到有座標的「必去」附近，首頁會跳出卡片 ---
-const NEAR_M = 400, geo = { watch: null, pos: null, told: new Set() };
+const NEAR_M = 400, geo = { watch: null, pos: null, told: new Set(), denied: false };
 function geoOn() { try { return localStorage.getItem('tl-geo') === '1'; } catch { return false; } }
 function geoStart() {
   if (!navigator.geolocation || geo.watch != null) return;
@@ -1788,7 +1792,7 @@ function geoStart() {
     });
     renderLive();
   }, err => {
-    if (err.code === 1) { try { localStorage.setItem('tl-geo', '0'); } catch {} geoStop(); toast('沒有定位權限，附近提醒已關閉'); renderInfo(); }
+    if (err.code === 1) { try { localStorage.setItem('tl-geo', '0'); } catch {} geo.denied = true; geoStop(); toast('沒有定位權限，附近提醒已關閉'); renderInfo(); }
   }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
 }
 function geoStop() { if (geo.watch != null) navigator.geolocation.clearWatch(geo.watch); geo.watch = null; geo.pos = null; renderLive(); }
@@ -1805,13 +1809,27 @@ function nearbyHtml() {
     <div class="near-btns"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}" target="_blank" rel="noopener">導航</a><button type="button" data-near-done>去過了</button></div>
   </div>`).join('');
 }
-$('#infoNearbyHint').addEventListener('click', e => {
+// 按下「開啟」→ 直接呼叫定位，手機會馬上跳出系統的「允許使用位置」；允許後才算開啟
+function geoEnable() {
+  if (!navigator.geolocation) return toast('這個瀏覽器不支援定位');
+  navigator.geolocation.getCurrentPosition(p => {
+    geo.denied = false;
+    try { localStorage.setItem('tl-geo', '1'); } catch {}
+    geo.pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    geoStart(); renderInfo(); renderLive();
+    toast('附近提醒已開啟');
+  }, err => {
+    if (err.code === 1) { geo.denied = true; renderInfo(); toast('沒有定位權限'); }
+    else toast('暫時抓不到位置，請到室外或稍後再試');
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+const geoToggle = e => {
   if (!e.target.closest('[data-geo]')) return;
-  const on = !geoOn();
-  try { localStorage.setItem('tl-geo', on ? '1' : '0'); } catch {}
-  if (on) { geoStart(); toast('附近提醒已開啟，請允許定位權限'); } else { geoStop(); toast('附近提醒已關閉'); }
-  renderInfo();
-});
+  if (geoOn()) { try { localStorage.setItem('tl-geo', '0'); } catch {} geoStop(); renderInfo(); toast('附近提醒已關閉'); }
+  else geoEnable();
+};
+$('#infoNearbyHint').addEventListener('click', geoToggle);
+$('#infoNearbyFoot').addEventListener('click', geoToggle);
 $('#nearBox').addEventListener('click', e => {
   if (!e.target.closest('[data-near-done]')) return;
   const x = trip().info.find(y => y.id === e.target.closest('[data-id]').dataset.id);
@@ -1828,7 +1846,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261212191130';
+const APP_VERSION = '20261212191243';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
