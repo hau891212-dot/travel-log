@@ -16,9 +16,39 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212191038">
+<link rel="stylesheet" href="style.css?v=20261212191130">
 </head>
 <body>
+<!-- 開場動畫：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
+<div id="splash" aria-hidden="true">
+  <div class="sp-stars"><svg class="ic s1"><use href="#ic-sparkle"/></svg><svg class="ic s2"><use href="#ic-sparkle"/></svg><svg class="ic s3"><use href="#ic-sparkle"/></svg></div>
+  <svg class="ic sp-plane"><use href="#ic-plane"/></svg>
+  <div class="sp-title" id="spTitle">旅行手帳</div>
+  <div class="sp-sub" id="spSub">釜山 × 福岡</div>
+  <div class="sp-sea"><svg class="ic sp-ferry"><use href="#ic-ferry"/></svg></div>
+</div>
+<script>
+(function () {
+  var s = document.getElementById('splash');
+  try {
+    if (sessionStorage.getItem('tl-splash') || matchMedia('(prefers-reduced-motion: reduce)').matches) { s.remove(); return; }
+    sessionStorage.setItem('tl-splash', '1');
+  } catch (e) {}
+  try {
+    var db = JSON.parse(localStorage.getItem('travel-log-v1') || 'null'), t = db && db.trips.find(function (x) { return x.id === db.current; });
+    if (t) {
+      document.getElementById('spTitle').textContent = t.name;
+      if (t.start) {
+        var d = Math.round((new Date(t.start + 'T00:00') - new Date(new Date().toDateString())) / 864e5), e = t.end ? Math.round((new Date(t.end + 'T00:00') - new Date(new Date().toDateString())) / 864e5) : d;
+        document.getElementById('spSub').textContent = d > 0 ? '還有 ' + d + ' 天出發' : e >= 0 ? '旅行進行中，玩得開心！' : '旅行回憶';
+      }
+    }
+  } catch (e) {}
+  function done() { if (!s.parentNode) return; s.classList.add('out'); setTimeout(function () { s.remove(); }, 600); }
+  s.addEventListener('click', done);
+  setTimeout(done, 2100);
+})();
+</script>
 
 <!-- 共用手繪濾鏡與圖示 -->
 <svg class="defs" width="0" height="0" aria-hidden="true">
@@ -542,6 +572,6 @@
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
-<script src="app.js?v=20261212191038"></script>
+<script src="app.js?v=20261212191130"></script>
 </body>
 </html>
