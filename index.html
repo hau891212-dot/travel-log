@@ -16,16 +16,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212202303">
+<link rel="stylesheet" href="style.css?v=20261212202521">
 </head>
 <body>
 <!-- 開場動畫：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
 <div id="splash" aria-hidden="true">
-  <div class="sp-stars"><svg class="ic s1"><use href="#ic-sparkle"/></svg><svg class="ic s2"><use href="#ic-sparkle"/></svg><svg class="ic s3"><use href="#ic-sparkle"/></svg></div>
-  <svg class="ic sp-plane"><use href="#ic-plane"/></svg>
+  <div class="sp-sun"><i></i></div>
+  <div class="sp-cloud c1"></div><div class="sp-cloud c2"></div><div class="sp-cloud c3"></div>
+  <div class="sp-stars"><svg class="ic s1"><use href="#ic-sparkle"/></svg><svg class="ic s2"><use href="#ic-sparkle"/></svg><svg class="ic s3"><use href="#ic-sparkle"/></svg><svg class="ic s4"><use href="#ic-sparkle"/></svg></div>
+  <svg class="sp-map" viewBox="0 0 300 190">
+    <path id="spRoute" class="sp-route" d="M52 150 Q150 -20 248 140" pathLength="1"/>
+    <g transform="translate(52,150)"><g class="sp-pin p1"><use href="#ic-pin" x="-20" y="-40" width="40" height="40"/></g><text class="sp-city" x="0" y="22" text-anchor="middle">釜山</text></g>
+    <g transform="translate(248,140)"><g class="sp-pin p2"><use href="#ic-pin" x="-20" y="-40" width="40" height="40"/></g><text class="sp-city" x="0" y="22" text-anchor="middle">福岡</text></g>
+    <g class="sp-plane"><use href="#ic-plane" x="-24" y="-24" width="48" height="48"/><animateMotion dur="1.5s" begin="0.9s" fill="freeze" rotate="auto" calcMode="spline" keySplines=".45 0 .25 1" keyTimes="0;1"><mpath href="#spRoute"/></animateMotion></g>
+  </svg>
   <div class="sp-title" id="spTitle">旅行手帳</div>
   <div class="sp-sub" id="spSub">釜山 × 福岡</div>
-  <div class="sp-sea"><svg class="ic sp-ferry"><use href="#ic-ferry"/></svg></div>
+  <div class="sp-badge" id="spBadge" hidden></div>
+  <div class="sp-sea"><i class="w1"></i><i class="w2"></i><svg class="ic sp-ferry"><use href="#ic-ferry"/></svg></div>
 </div>
 <script>
 (function () {
@@ -41,12 +49,13 @@
       if (t.start) {
         var d = Math.round((new Date(t.start + 'T00:00') - new Date(new Date().toDateString())) / 864e5), e = t.end ? Math.round((new Date(t.end + 'T00:00') - new Date(new Date().toDateString())) / 864e5) : d;
         document.getElementById('spSub').textContent = d > 0 ? '還有 ' + d + ' 天出發' : e >= 0 ? '旅行進行中，玩得開心！' : '旅行回憶';
+        var bd = document.getElementById('spBadge'); if (d > 0) { bd.textContent = 'D-' + d; bd.hidden = false; } else if (e >= 0) { bd.textContent = 'GO!'; bd.hidden = false; }
       }
     }
   } catch (e) {}
   function done() { if (!s.parentNode) return; s.classList.add('out'); setTimeout(function () { s.remove(); }, 600); }
   s.addEventListener('click', done);
-  setTimeout(done, 2100);
+  setTimeout(done, 3600);
 })();
 </script>
 
@@ -574,6 +583,6 @@
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
-<script src="app.js?v=20261212202303"></script>
+<script src="app.js?v=20261212202521"></script>
 </body>
 </html>
