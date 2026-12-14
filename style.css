@@ -1,7 +1,7 @@
-/* 胖西手寫體：只讀取「已安裝在這台裝置」的字型，不上傳字型檔（授權限制） */
+/* 胖西手寫體（已購買授權）：字型檔已裁成常用繁體字子集，找不到的字退回 Huninn */
 @font-face {
   font-family: "Fluffy";
-  src: local("justinbeaverfont Fluffy-Proportioanl"), local("胖西手寫體 蓬蓬不等寬"), local("justinbeaverfont-Fluffy-Proportioanl");
+  src: url("fonts/fluffy.woff2") format("woff2"), local("justinbeaverfont Fluffy-Proportioanl"), local("胖西手寫體 蓬蓬不等寬");
   font-display: swap;
 }
 /* ========== 色票：釜山海藍 × 甘川洞粉彩 × 福岡屋台紅 ========== */
