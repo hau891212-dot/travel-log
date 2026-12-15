@@ -1719,3 +1719,245 @@ html body .foot { font-family: var(--sans); letter-spacing: .08em; }
 @keyframes spTitle { from { opacity: 0; letter-spacing: .5em; filter: blur(8px); } to { opacity: 1; letter-spacing: .1em; filter: blur(0); } }
 @keyframes spLine { to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
+
+/* ================================================================
+   2026-12 大改版 v2：版面結構
+   首頁封面、浮起的分頁列、一天一頁的行程、時間軸、記帳總覽、底部面板
+   ================================================================ */
+
+/* ---------- 底部分頁列：浮起來的膠囊 ---------- */
+html body .tabs {
+  left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 520px;
+  padding: 5px; gap: 0; border: 1px solid var(--line); border-radius: 28px;
+  background: rgb(255 253 249 / .82); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: 0 12px 34px -8px rgb(31 42 68 / .22), 0 2px 6px rgb(31 42 68 / .06);
+}
+html body .tabs button { min-height: 52px; border-radius: 22px; font-size: 11px; letter-spacing: .08em; transition: background .25s, color .25s; }
+html body .tabs button .ic { width: 24px; height: 24px; padding: 0; border-radius: 0; background: transparent !important; }
+html body .tabs button.active, html body[data-tab=prep] .tabs [data-tab=plan], html body[data-tab=settle] .tabs [data-tab=money] {
+  background: var(--ink); color: var(--card);
+}
+html body .tabs button.active .ic, html body[data-tab=prep] .tabs [data-tab=plan] .ic, html body[data-tab=settle] .tabs [data-tab=money] .ic { stroke: currentColor; color: var(--card); }
+html body { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+html body .foot { display: none; }
+
+/* ---------- 頂部：更輕 ---------- */
+html body .hero-bar { padding-top: 8px; padding-bottom: 10px; }
+
+/* ---------- 首頁封面 ---------- */
+#todayCover { margin: 2px 0 12px; }
+.cover {
+  position: relative; overflow: hidden; padding: 20px 20px 18px; border-radius: 22px; color: #f6efe0;
+  background: radial-gradient(120% 90% at 85% 0%, #34476f 0%, #1f2a44 55%, #161e33 100%);
+  box-shadow: 0 18px 40px -18px rgb(22 30 51 / .55);
+}
+.cover::before { /* 細金線郵戳 */
+  content: ""; position: absolute; right: -36px; top: -36px; width: 150px; height: 150px; border-radius: 50%;
+  border: 1px solid rgb(233 214 174 / .35); box-shadow: inset 0 0 0 10px rgb(233 214 174 / .04), 0 0 0 14px rgb(233 214 174 / .06);
+}
+.cover::after { content: ""; position: absolute; left: 20px; right: 20px; bottom: 54px; height: 1px; background: linear-gradient(90deg, rgb(233 214 174 / .5), transparent); }
+.cv-k { font: 500 11px/1.4 var(--sans); letter-spacing: .22em; color: #d9bf8c; text-transform: uppercase; }
+.cv-k i { font-style: normal; margin: 0 8px; opacity: .6; }
+.cv-big { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 30px; }
+.cv-big b { font: 400 62px/.95 var(--serif); letter-spacing: -.01em; color: #fff; }
+.cv-big span { font-size: 15px; letter-spacing: .12em; color: rgb(246 239 224 / .75); }
+.cv-big .cv-pre { order: -1; }
+.cv-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: rgb(246 239 224 / .8); }
+.cover.pre .cv-big, .cover.done .cv-big { margin-bottom: 12px; }
+.cover.pre::after, .cover.done::after { bottom: 44px; }
+html body .cover .link { color: #e9d6ae; background: none; border: 0; padding: 0; min-height: 0; text-decoration: underline; text-underline-offset: 3px; }
+.cv-time { position: absolute; right: 20px; top: 18px; font: 400 15px/1 var(--serif); letter-spacing: .08em; color: rgb(246 239 224 / .7); }
+.cv-dots { display: flex; gap: 6px; }
+.cv-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgb(233 214 174 / .55); }
+.cv-dots i.past { background: #d9bf8c; border-color: #d9bf8c; }
+.cv-dots i.now { background: #fff; border-color: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / .18); }
+
+/* ---------- 首頁快捷鍵 ---------- */
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 6px; }
+html body .quick button {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; padding: 12px 2px 10px;
+  border-radius: 16px; border: 1px solid var(--line); background: var(--card); font-size: 12px; letter-spacing: .04em; color: var(--ink);
+}
+html body .quick button .ic { width: 22px; height: 22px; stroke: var(--ink); }
+.quick .subnav-n:empty { display: none; }
+.quick .subnav-n { position: absolute; top: 6px; right: 10px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  background: var(--gold); color: #fff; font: 600 10px/16px var(--sans); }
+html body .today-h { margin-top: 22px; }
+
+/* ---------- 時間軸（首頁今日行程、行程頁共用） ---------- */
+html body :is(#planList, #todayList) .timeline { position: relative; margin: 0; padding: 0 0 0 0; border: 0; }
+html body :is(#planList, #todayList) .timeline::before {
+  content: ""; position: absolute; left: 61px; top: 14px; bottom: 14px; width: 1px; background: linear-gradient(var(--gold-soft), var(--line) 85%, transparent);
+}
+html body :is(#planList, #todayList) .item.pi {
+  position: relative; display: flex; gap: 22px; margin: 0; padding: 14px 4px 16px 0;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+}
+html body :is(#planList, #todayList) .item.pi + .item.pi, html body :is(#planList, #todayList) .item + .item { border-top: 0; }
+html body :is(#planList, #todayList) .item.pi::after { /* 時間軸上的點 */
+  content: ""; position: absolute; left: 57px; top: 21px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--card); border: 1.5px solid var(--ink); box-sizing: border-box;
+}
+html body :is(#planList, #todayList) .item.pi.stay::after { border-color: var(--gold); background: var(--gold-soft); }
+html body :is(#planList, #todayList) .item.pi.transit::after { width: 7px; height: 7px; left: 58px; top: 20px; border-color: var(--muted); }
+html body :is(#planList, #todayList) .item.pi.now::after { background: var(--ink); box-shadow: 0 0 0 5px rgb(31 42 68 / .12); animation: ping 1.6s ease-out infinite; }
+html body :is(#planList, #todayList) .item.pi .when { width: 44px; text-align: right; padding-top: 2px; }
+html body :is(#planList, #todayList) .item.pi .when b { font: 400 19px/1 var(--serif); letter-spacing: .01em; color: var(--ink); }
+html body :is(#planList, #todayList) .item.pi .when small { margin-top: 5px; font: 400 12px/1 var(--serif); color: var(--muted); }
+html body :is(#planList, #todayList) .item.pi .pbody {
+  flex: 1; min-width: 0; padding: 13px 14px 12px; margin: -4px 0 -6px; border-radius: 16px;
+  background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 18px -14px rgb(31 42 68 / .35);
+}
+html body :is(#planList, #todayList) .item.pi .ptitle { font-size: 16px; font-weight: 600; letter-spacing: .02em; }
+html body :is(#planList, #todayList) .item.pi.transit .pbody { background: transparent; border: 0; box-shadow: none; padding: 2px 0; margin: 0; }
+html body :is(#planList, #todayList) .item.pi.transit .ptitle { font-size: 14px; font-weight: 500; color: var(--muted); }
+html body :is(#planList, #todayList) .item.pi.transit { padding-top: 8px; padding-bottom: 8px; }
+html body :is(#planList, #todayList) .item.pi.transit .when b { font-size: 15px; color: var(--muted); }
+html body :is(#planList, #todayList) .item.pi.stay .pbody { background: linear-gradient(135deg, #fffdf9, var(--champagne)); }
+html body :is(#planList, #todayList) .item.pi.cont .pbody { border-style: dashed; background: transparent; box-shadow: none; }
+html body :is(#planList, #todayList) .item.pi.past { opacity: .45; }
+html body :is(#planList, #todayList) .item.pi.now .pbody { border-color: var(--ink); box-shadow: 0 10px 24px -14px rgb(31 42 68 / .5); }
+html body :is(#planList, #todayList) .item.pi .btns { position: absolute; right: 6px; top: 14px; flex-direction: row; margin: 0; opacity: .5; }
+html body :is(#planList, #todayList) .item.pi .btns button { min-width: 30px; min-height: 30px; }
+html body :is(#planList, #todayList) .item.pi .btns .ic { width: 15px; height: 15px; }
+html body :is(#planList, #todayList) .item.pi:has(.btns) .ptitle { padding-right: 58px; }
+html body :is(#planList, #todayList).no-edit .item.pi .ptitle { padding-right: 0; }
+html body :is(#planList, #todayList) .item.flight { margin: 6px 0 14px 66px; }
+html body :is(#planList, #todayList) .item.flight::after {
+  content: ""; position: absolute; left: -9px; top: 22px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink);
+}
+
+/* ---------- 行程頁：日期卡片列 ---------- */
+html body #dayChips.day-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px 4px; padding: 10px 14px 12px; scrollbar-width: none;
+  background: linear-gradient(var(--paper) 80%, transparent); }
+html body #dayChips::-webkit-scrollbar { display: none; }
+html body button.dchip {
+  flex: 0 0 auto; width: 54px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 7px;
+  border-radius: 18px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; letter-spacing: 0;
+}
+.dchip small { font-size: 10px; letter-spacing: .12em; color: var(--gold); }
+.dchip b { font: 400 22px/1 var(--serif); }
+.dchip span { font-size: 11px; color: var(--muted); }
+.dchip .dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+html body .dchip .dot.busan { background: var(--busan-ink); } html body .dchip .dot.fukuoka { background: var(--fukuoka-ink); }
+html body .dchip.today { border-color: var(--gold); }
+html body button.dchip.on { background: var(--ink); border-color: var(--ink); color: var(--card); box-shadow: 0 8px 18px -10px rgb(31 42 68 / .6); }
+html body .dchip.on small { color: var(--gold-soft); } html body .dchip.on span { color: rgb(255 253 249 / .7); }
+html body .dchip.on .dot { box-shadow: 0 0 0 1.5px var(--card); }
+html body button.dchip.all { justify-content: center; gap: 6px; }
+html body button.dchip.all .ic { width: 20px; height: 20px; stroke: currentColor; }
+html body button.dchip.all span { font-size: 11px; color: inherit; }
+
+/* 一天一頁：每天的封面 */
+html body #planList .day-cover {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 16px; margin: 8px 0 14px; padding: 16px 16px 16px 18px;
+  border-radius: 20px; background: var(--card); border: 1px solid var(--line); position: static; font-size: 15px;
+}
+html body #planList.one-day .day-cover { background: linear-gradient(135deg, #fffdf9 30%, var(--champagne)); }
+.dc-no { display: flex; flex-direction: column; align-items: center; padding-right: 16px; border-right: 1px solid var(--gold-soft); }
+.dc-no small { font-size: 10px; letter-spacing: .24em; color: var(--gold); }
+.dc-no b { font: 400 40px/1 var(--serif); color: var(--ink); }
+.dc-date { font: 600 18px/1.3 var(--sans); letter-spacing: .04em; }
+.dc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+html body #planList .day-cover .count { margin: 0; font-size: 12px; }
+html body #planList .day-cover .wx-mini { grid-column: 2; justify-self: start; }
+.dc-nav { display: flex; gap: 6px; grid-row: 1 / span 2; grid-column: 3; }
+html body .dc-nav button { min-width: 36px; min-height: 36px; border-radius: 50%; padding: 0; }
+html body .dc-nav button .ic { width: 16px; height: 16px; }
+html body .dc-nav button.prev .ic { transform: rotate(180deg); }
+html body .dc-nav button[disabled] { opacity: .3; }
+html body button.day-next {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 18px 0 0; padding: 14px;
+  border-radius: 16px; border: 1px dashed var(--line-2); background: transparent; color: var(--muted); font-size: 14px;
+}
+html body button.day-next .ic { width: 16px; height: 16px; }
+#planList.slide-l { animation: dayInL .35s cubic-bezier(.2,.8,.2,1); }
+#planList.slide-r { animation: dayInR .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes dayInL { from { opacity: 0; transform: translateX(34px); } }
+@keyframes dayInR { from { opacity: 0; transform: translateX(-34px); } }
+html body #planList { touch-action: pan-y; }
+
+/* 行程頁的篩選：縮成小字 */
+html body #planFilter { margin: 0 0 4px; }
+
+/* ---------- 新增按鈕：浮在分頁列上方 ---------- */
+html body .plan-add:not(.open), html body #moneyAdd {
+  position: fixed; z-index: 21; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom)); width: auto; margin: 0;
+  display: flex; align-items: center; gap: 6px; padding: 0 20px; min-height: 50px; border-radius: 25px;
+  background: var(--ink); color: var(--card); border: 0; font-size: 15px; letter-spacing: .08em;
+  box-shadow: 0 12px 26px -10px rgb(31 42 68 / .6);
+}
+html body #moneyAdd .ic, html body .plan-add:not(.open) .ic { stroke: var(--gold-soft); color: var(--gold-soft); }
+html body .plan-add.open { display: none; }
+html body:not([data-tab=money]) #moneyAdd { display: none; }
+
+/* ---------- 底部面板 ---------- */
+.sheet-back { position: fixed; inset: 0; z-index: 70; background: rgb(22 30 51 / .38); opacity: 0; pointer-events: none; transition: opacity .3s;
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.sheet-back.on { opacity: 1; pointer-events: auto; }
+html body .sheet, html body #planForm.sheet, html body #infoForm.sheet, html body #moneyForm.sheet {
+  position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; top: auto; max-width: 560px; max-height: 86vh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; border: 0; border-top: 1px solid var(--line);
+  background: var(--card); box-shadow: 0 -20px 50px -20px rgb(22 30 51 / .45);
+  transform: translateY(0); transition: transform .38s cubic-bezier(.2,.85,.25,1), visibility 0s;
+}
+html body .sheet::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: var(--line-2); grid-column: 1 / -1; }
+html body .sheet.collapsed, html body #planForm.sheet.collapsed, html body #infoForm.sheet.collapsed, html body #moneyForm.sheet.collapsed {
+  display: grid; transform: translateY(105%); visibility: hidden; pointer-events: none; transition: transform .3s ease-in, visibility 0s .3s;
+}
+html body #planForm.sheet.collapsed, html body #infoForm.sheet.collapsed { display: flex; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; width: 100%; grid-column: 1 / -1; }
+.sheet-head .form-title { margin: 0; font: 600 18px/1.3 var(--sans); letter-spacing: .06em; }
+html body .sheet-x { min-width: 36px; min-height: 36px; border-radius: 50%; padding: 0; background: var(--paper); border: 0; }
+html body .sheet-x .ic { width: 16px; height: 16px; }
+body.sheet-open { overflow: hidden; }
+html body #convSheet .converter { padding: 4px 0 8px; background: none; border: 0; box-shadow: none; }
+html body #convSheet #convAmt { font: 400 28px/1.2 var(--serif); }
+
+/* ---------- 記帳總覽 ---------- */
+.msum { position: relative; overflow: hidden; margin: 0 0 16px; padding: 20px; border-radius: 22px; color: #f6efe0;
+  background: radial-gradient(120% 90% at 90% 0%, #34476f 0%, #1f2a44 55%, #161e33 100%); box-shadow: 0 18px 40px -18px rgb(22 30 51 / .55); }
+.ms-k { font: 500 11px/1.4 var(--sans); letter-spacing: .22em; color: #d9bf8c; }
+.ms-k i { font-style: normal; margin: 0 8px; opacity: .6; }
+.ms-big { margin: 8px 0 14px; font: 400 40px/1 var(--serif); color: #fff; letter-spacing: .01em; }
+.ms-bar { height: 4px; border-radius: 4px; background: rgb(255 255 255 / .14); overflow: hidden; }
+.ms-bar i { display: block; height: 100%; background: linear-gradient(90deg, #b08d57, #e9d6ae); border-radius: 4px; }
+.ms-bar.over i { background: #e08b7a; }
+.ms-row { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: rgb(246 239 224 / .7); }
+.ms-grid { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px -4px 0; padding-top: 14px; border-top: 1px solid rgb(233 214 174 / .22); }
+.ms-grid div { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+.ms-grid div + div { border-left: 1px solid rgb(233 214 174 / .18); padding-left: 12px; }
+.ms-grid small { font-size: 11px; letter-spacing: .1em; color: rgb(246 239 224 / .6); }
+.ms-grid b { font: 400 16px/1.2 var(--serif); color: #fff; }
+.ms-cats { margin-top: 16px; }
+.ms-stack { display: flex; height: 8px; gap: 2px; border-radius: 6px; overflow: hidden; }
+.ms-stack i, .ms-legend i { display: block; background: #e9d6ae; }
+.ms-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12px; color: rgb(246 239 224 / .8); }
+.ms-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ms-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.msum .c0 { background: #e9d6ae; } .msum .c1 { background: #b08d57; } .msum .c2 { background: #8aa4cf; }
+.msum .c3 { background: #d99a8b; } .msum .c4 { background: #9fc2b0; } .msum .c5 { background: #6d7891; }
+html body .msum .ms-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 14px; padding: 0; min-height: 0; background: none; border: 0; color: #e9d6ae; font-size: 13px; }
+html body .msum .ms-more .ic { width: 14px; height: 14px; stroke: currentColor; }
+html body[data-tab=money] #moneyList { padding-bottom: 70px; }
+html body #moneyList .item { border-radius: 16px; }
+html body #moneyList .money-day { margin-top: 18px; font-size: 13px; letter-spacing: .06em; }
+
+/* ---------- 更多：設定清單 ---------- */
+html body .menu-list { display: block; margin: 4px 0 18px; padding: 4px 0; border-radius: 20px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+html body .menu-row {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 0;
+  background: transparent; color: var(--ink); font-size: 15px; letter-spacing: .04em; text-align: left;
+}
+html body .menu-row + .menu-row { border-top: 1px solid var(--line); }
+html body .menu-row > .ic:first-child { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 9px; background: var(--champagne); stroke: var(--ink); }
+.menu-row span { flex: 1; }
+html body .menu-row .chev { width: 15px; height: 15px; stroke: var(--muted); }
+
+/* ---------- 資訊：上傳照片那排更輕 ---------- */
+html body .photo-top { border-radius: 18px; }
+html body .tabs button.active, html body[data-tab=prep] .tabs [data-tab=plan], html body[data-tab=settle] .tabs [data-tab=money] { --yellow: rgb(233 214 174 / .22); --card: transparent; --coral: #e9d6ae; color: #fffdf9; }
+html body .tabs button.active .ic, html body[data-tab=prep] .tabs [data-tab=plan] .ic, html body[data-tab=settle] .tabs [data-tab=money] .ic { color: #fffdf9; stroke: #fffdf9; }
+html body :is(#planList, #todayList) .item.flight::after { display: none; }
+html body #todayList .timeline:not(.multi) .city-chip { display: none; }
+html body[data-tab=plan] #planList { padding-bottom: 80px; }

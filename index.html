@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261215214717">
+<link rel="stylesheet" href="style.css?v=20261215220010">
 </head>
 <body>
 <!-- 開場動畫（2026-12 重新設計）：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
@@ -314,21 +314,20 @@
 <main>
   <!-- 即時 -->
   <section id="tab-live" class="tab active">
-    <div class="clock" id="clock"></div>
+    <div class="clock" id="clock" hidden></div>
+    <div id="todayCover"></div>
     <div id="weatherBox"></div>
-    <div id="nearBox"></div>
-    <div id="liveBox"></div>
-    <div id="bookingToday"></div>
-    <h3>今日行程</h3>
-    <div id="todayList"></div>
-    <h3>匯率換算</h3>
-    <div class="card converter">
-      <div class="conv-row">
-        <input id="convAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="輸入金額">
-        <select id="convCur" aria-label="幣別"></select>
-      </div>
-      <div id="convOut" class="conv-out"></div>
+    <div class="quick" id="quickBar">
+      <button type="button" data-quick="money"><svg class="ic"><use href="#ic-wallet"/></svg>記一筆</button>
+      <button type="button" data-quick="conv"><svg class="ic"><use href="#ic-exchange"/></svg>匯率換算</button>
+      <button type="button" data-go="prep"><svg class="ic"><use href="#ic-suitcase"/></svg>準備清單<small class="subnav-n" data-n="prep"></small></button>
+      <button type="button" data-quick="sos"><svg class="ic"><use href="#ic-sos"/></svg>緊急聯絡</button>
     </div>
+    <div id="liveBox"></div>
+    <div id="nearBox"></div>
+    <div id="bookingToday"></div>
+    <h3 class="today-h">今日行程</h3>
+    <div id="todayList"></div>
   </section>
 
   <!-- 前置作業 -->
@@ -361,8 +360,8 @@
     </div>
     <div id="surpriseBanner"></div>
     <button type="button" id="planAddToggle" class="plan-add"></button>
-    <form id="planForm" class="row-form card kind-spot collapsed">
-      <div class="form-title" id="planFormTitle">新增行程</div>
+    <form id="planForm" class="row-form card kind-spot collapsed sheet">
+      <div class="sheet-head"><div class="form-title" id="planFormTitle">新增行程</div><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
       <div class="seg" role="radiogroup" aria-label="類型">
         <label><input type="radio" name="kind" value="spot" checked><svg class="ic"><use href="#ic-pin"/></svg>景點</label>
         <label><input type="radio" name="kind" value="flight"><svg class="ic"><use href="#ic-plane"/></svg>航班</label>
@@ -409,8 +408,8 @@
     <label class="photo-top" id="photoTop"><svg class="ic"><use href="#ic-sparkle"/></svg><span>上傳照片<small>選好照片就自動辨識整理</small></span><input type="file" accept="image/*" multiple hidden id="infoPhotoInput"></label>
     <div id="infoNearbyHint"></div>
     <button type="button" id="infoAddToggle" class="plan-add"></button>
-    <form id="infoForm" class="row-form card collapsed">
-      <div class="form-title" id="infoFormTitle">分享旅遊資訊</div>
+    <form id="infoForm" class="row-form card collapsed sheet">
+      <div class="sheet-head"><div class="form-title" id="infoFormTitle">分享旅遊資訊</div><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
       <div class="info-photos" id="infoPhotoPrev"></div>
       <div class="muted small" id="infoUpStatus"></div>
       <button type="button" id="infoAiBtn" hidden><svg class="ic"><use href="#ic-sparkle"/></svg> 用 AI 重新辨識照片</button>
@@ -441,8 +440,10 @@
       <button type="button" data-go="money" class="on"><svg class="ic"><use href="#ic-wallet"/></svg>記帳</button>
       <button type="button" data-go="settle" class=""><svg class="ic"><use href="#ic-receipt"/></svg>統計</button>
     </div>
-    <form id="moneyForm" class="card form-grid">
-      <div class="form-title full" id="moneyFormTitle">記一筆</div>
+    <div id="moneySummary"></div>
+    <button type="button" id="moneyAdd" class="plan-add"><svg class="ic"><use href="#ic-plus"/></svg> 記一筆</button>
+    <form id="moneyForm" class="card form-grid sheet collapsed">
+      <div class="sheet-head full"><div class="form-title" id="moneyFormTitle">記一筆</div><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
       <label>類型
         <select name="type"><option value="expense">支出</option><option value="income">收入 / 退款</option></select>
       </label>
@@ -493,15 +494,15 @@
 
   <!-- 更多 -->
   <section id="tab-settings" class="tab">
-    <div class="jump chips">
-      <button type="button" class="chip" data-jump="sec-cloud"><svg class="ic"><use href="#ic-cloud"/></svg>雲端同步</button>
-      <button type="button" class="chip" data-jump="sec-booking"><svg class="ic"><use href="#ic-ticket"/></svg>訂位資訊</button>
-      <button type="button" class="chip" data-jump="sec-rates"><svg class="ic"><use href="#ic-exchange"/></svg>匯率</button>
-      <button type="button" class="chip" data-jump="sec-surprise"><svg class="ic"><use href="#ic-gift"/></svg>驚喜模式</button>
-      <button type="button" class="chip" data-jump="sec-trip"><svg class="ic"><use href="#ic-calendar"/></svg>旅程設定</button>
-      <button type="button" class="chip" data-jump="sec-members"><svg class="ic"><use href="#ic-people"/></svg>成員</button>
-      <button type="button" class="chip" data-jump="sec-sos"><svg class="ic"><use href="#ic-sos"/></svg>緊急聯絡</button>
-      <button type="button" class="chip" data-jump="sec-data"><svg class="ic"><use href="#ic-download"/></svg>資料備份</button>
+    <div class="jump menu-list">
+      <button type="button" class="menu-row" data-jump="sec-cloud"><svg class="ic"><use href="#ic-cloud"/></svg><span>雲端同步</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-booking"><svg class="ic"><use href="#ic-ticket"/></svg><span>訂位資訊</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-rates"><svg class="ic"><use href="#ic-exchange"/></svg><span>匯率</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-surprise"><svg class="ic"><use href="#ic-gift"/></svg><span>驚喜模式</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-trip"><svg class="ic"><use href="#ic-calendar"/></svg><span>旅程設定</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-members"><svg class="ic"><use href="#ic-people"/></svg><span>成員</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-sos"><svg class="ic"><use href="#ic-sos"/></svg><span>緊急聯絡</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
+      <button type="button" class="menu-row" data-jump="sec-data"><svg class="ic"><use href="#ic-download"/></svg><span>資料備份</span><svg class="ic chev"><use href="#ic-arrow"/></svg></button>
     </div>
 
     <h3 id="sec-cloud">雲端同步</h3>
@@ -614,6 +615,17 @@
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
-<script src="app.js?v=20261215214717"></script>
+<div id="sheetBack" class="sheet-back"></div>
+<div id="convSheet" class="sheet collapsed" role="dialog" aria-label="匯率換算">
+  <div class="sheet-head"><span class="form-title">匯率換算</span><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
+  <div class="converter">
+    <div class="conv-row">
+      <input id="convAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="輸入金額">
+      <select id="convCur" aria-label="幣別"></select>
+    </div>
+    <div id="convOut" class="conv-out"></div>
+  </div>
+</div>
+<script src="app.js?v=20261215220010"></script>
 </body>
 </html>

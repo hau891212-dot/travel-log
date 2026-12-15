@@ -314,7 +314,8 @@ $('#planForm').addEventListener('submit', e => {
   save();
   toast(f.id ? '行程已更新' : `已加入 ${fmtDate(f.date)} ${esc(planTitle(rec))}`);
   resetPlanForm({ date: f.date, city: f.city, kind: f.kind });
-  if (f.id) openPlanForm(false);
+  openPlanForm(false);
+  if (planDay !== 'all') planDay = f.date;
   render();
 });
 $('#planCancel').addEventListener('click', () => { resetPlanForm(); openPlanForm(false); });
@@ -344,10 +345,32 @@ function planClick(e) {
 }
 $('#planList').addEventListener('click', planClick);
 $('#todayList').addEventListener('click', planClick);
-$('#dayChips').addEventListener('click', e => {
-  const d = e.target.closest('[data-day]')?.dataset.day;
-  if (d) scrollToEl(document.getElementById('day-' + d));
+let planDay = '';
+function showPlanDay(d, dir = 0) {
+  if (!d || d === planDay) return;
+  planDay = d; renderPlan();
+  const list = $('#planList');
+  if (dir) { list.classList.remove('slide-l', 'slide-r'); void list.offsetWidth; list.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); }
+  const bar = $('#dayChips'), c = bar.querySelector('.dchip.on');
+  if (c) bar.scrollTo({ left: c.offsetLeft - bar.clientWidth / 2 + c.clientWidth / 2, behavior: 'smooth' });
+  const top = bar.getBoundingClientRect().top + scrollY - 70;
+  if (scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#tab-plan [data-day]'); if (!b || b.disabled) return;
+  const d = b.dataset.day, ds = $$('#dayChips .dchip').map(x => x.dataset.day);
+  showPlanDay(d, ds.indexOf(d) - ds.indexOf(planDay));
 });
+// 左右滑換天
+let swipe = null;
+$('#planList').addEventListener('touchstart', e => { const t = e.touches[0]; swipe = { x: t.clientX, y: t.clientY }; }, { passive: true });
+$('#planList').addEventListener('touchend', e => {
+  if (!swipe || planDay === 'all') return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y; swipe = null;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+  const ds = $$('#dayChips .dchip').map(x => x.dataset.day).filter(d => d !== 'all'), i = ds.indexOf(planDay);
+  const to = ds[i + (dx < 0 ? 1 : -1)]; if (to) showPlanDay(to, dx < 0 ? 1 : -1);
+}, { passive: true });
 let planView = (() => { try { return localStorage.getItem('tl-plan-view') || 'all'; } catch { return 'all'; } })();
 $('#planFilter').addEventListener('click', e => {
   const v = e.target.closest('[data-view]')?.dataset.view; if (!v) return;
@@ -468,20 +491,35 @@ function renderPlan() {
   });
   const days = Object.keys(byDay).sort(), start = trip().start, today = todayStr();
   const dayNo = d => start ? dayDiff(d, start) + 1 : 0;
-  $('#dayChips').innerHTML = days.length > 1 ? days.map(d =>
-    `<button type="button" class="chip ${d === today ? 'on' : ''}" data-day="${d}">${dayNo(d) > 0 ? `D${dayNo(d)} ` : ''}${fmtDate(d).replace(/（.）/, '')}</button>`).join('') : '';
-  $('#planList').innerHTML = days.map(d => {
+  // 一次看一天：預設今天，旅程還沒開始就看第一天；「總覽」看全部
+  const sel = planDay === 'all' || days.includes(planDay) ? planDay : days.includes(today) ? today : (days.find(d => d >= today) || days[0] || '');
+  planDay = sel;
+  const cityOf = d => { try { return citiesOn(d).slice(-1)[0] || ''; } catch { return ''; } };
+  $('#dayChips').innerHTML = days.length > 1 ? `<button type="button" class="dchip all ${sel === 'all' ? 'on' : ''}" data-day="all">${ic('map')}<span>總覽</span></button>` + days.map(d => {
+    const dt = new Date(d + 'T00:00'), n = dayNo(d);
+    return `<button type="button" class="dchip ${d === sel ? 'on' : ''} ${d === today ? 'today' : ''}" data-day="${d}">
+      <small>${n > 0 ? `D${n}` : `${dt.getMonth() + 1}月`}</small><b>${dt.getDate()}</b><span>${WEEK[dt.getDay()]}</span><i class="dot ${cityOf(d)}"></i></button>`;
+  }).join('') : '';
+  const shown = sel === 'all' || days.length < 2 ? days : [sel];
+  const at = days.indexOf(sel), prevD = days[at - 1], nextD = days[at + 1];
+  $('#planList').classList.toggle('one-day', shown.length === 1 && days.length > 1);
+  $('#planList').innerHTML = shown.map(d => {
     const n = dayNo(d), allItems = byDay[d], items = allItems.filter(p => !isLocked(p)), hidden = allItems.length - items.length;
     const cities = hidden ? [] : [...new Set(items.map(p => p.city).filter(c => c && c !== 'move' && CITY[c]))];
     const s = items.filter(p => planCat(p) === 'spot').length, h = items.filter(p => planCat(p) === 'stay').length, m = items.filter(isMove).length;
-    return `<div class="day-head" id="day-${d}">
-        <span class="day-badge">${n > 0 ? `Day ${n}` : ic('calendar')}</span>
-        <span>${fmtDate(d)}</span>
-        ${cities.map(c => `<span class="stamp ${c}">${CITY[c].name}</span>`).join('')}
-        <span class="muted count">${hidden ? ic('lock') + ' 未解鎖' : [s && `${s} 站`, h && '住宿', m && `${m} 段交通`].filter(Boolean).join('・')}</span>
+    const one = shown.length === 1 && days.length > 1;
+    return `<div class="day-head day-cover" id="day-${d}">
+        <div class="dc-no"><small>DAY</small><b>${n > 0 ? n : '–'}</b></div>
+        <div class="dc-main">
+          <div class="dc-date">${fmtDate(d)}</div>
+          <div class="dc-meta">${cities.map(c => `<span class="stamp ${c}">${CITY[c].name}</span>`).join('')}
+            <span class="muted count">${hidden ? ic('lock') + ' 未解鎖' : [s && `${s} 站`, h && '住宿', m && `${m} 段交通`].filter(Boolean).join('・')}</span></div>
+        </div>
+        ${one ? `<div class="dc-nav"><button type="button" class="icon prev" data-day="${prevD || ''}" ${prevD ? '' : 'disabled'} title="前一天">${ic('arrow')}</button><button type="button" class="icon" data-day="${nextD || ''}" ${nextD ? '' : 'disabled'} title="下一天">${ic('arrow')}</button></div>` : ''}
       </div>
       ${items.length ? `<div class="timeline${cities.length > 1 ? ' multi' : ''}">${items.map(p => planItem(p, planner && on && !isPublic(p) && d > today ? 'secret' : '')).join('')}</div>` : ''}
-      ${hidden ? lockedCard(d, hidden) : ''}`;
+      ${hidden ? lockedCard(d, hidden) : ''}
+      ${one && nextD ? `<button type="button" class="day-next" data-day="${nextD}">下一天・D${dayNo(nextD)} ${fmtDate(nextD)} ${ic('arrow')}</button>` : ''}`;
   }).join('') || (all.length ? empty('這個分類還沒有東西', 'compass') : empty('還沒有行程～<br>從上面加入第一站吧！', 'torii'));
   try { renderPlanWeather(); } catch {} // 日期旁的小天氣（天氣區塊還沒載入時略過）
 }
@@ -541,17 +579,7 @@ function renderLive() {
   const { todays, current, next, nowMin, endOf } = liveState(now);
   let html = '';
 
-  if (t.start && today < t.start) {
-    const d = dayDiff(t.start, today);
-    const left = t.prep.filter(p => !p.done).length;
-    html += pass({
-      label: 'DEPARTURE · 距離出發', title: `還有 ${d} 天！`,
-      sub: (t.prep.length ? (left ? `準備清單還剩 ${left} 項` : '準備清單全部完成') : '還沒有準備清單') + ` <button type="button" class="link" data-go="prep">打開清單</button>`,
-      stubTop: ic('plane'), stubMid: 'D-day', stubBot: `D-${d}`,
-    });
-  } else if (t.start && t.end && today >= t.start && today <= t.end) {
-    html += `<div class="trip-day">${ic('map')} 旅程第 <b>${dayDiff(today, t.start) + 1}</b> 天・共 ${dayDiff(t.end, t.start) + 1} 天</div>`;
-  }
+  renderCover(now);
   if (current) {
     const total = Math.max(1, endOf(current, todays.indexOf(current)) - toMin(current.start));
     const pct = Math.min(100, (nowMin - toMin(current.start)) / total * 100);
@@ -674,6 +702,7 @@ const CAT_ICON = { 餐飲: 'bowl', 交通: 'train', 住宿: 'bed', 門票: 'tick
 const catIc = c => ic(CAT_ICON[c] || 'sparkle');
 
 function renderMoney() {
+  renderMoneySummary();
   const t = trip(), cat = $('#moneyFilter').value;
   const cats = [...new Set(t.money.map(r => r.cat))];
   $('#moneyFilter').innerHTML = '<option value="">全部分類</option>' +
@@ -2082,23 +2111,112 @@ function renderChrome() {
 }
 const _render = render;
 render = function () { _render(); renderChrome(); };
-// 行程頁：捲動時，上方日期列自動標出目前看到的那一天
-let dayTick = 0;
-function syncDayChip() {
-  dayTick = 0;
-  if (!$('#tab-plan').classList.contains('active')) return;
-  const bar = $('#dayChips'); if (!bar.children.length) return;
-  const top = bar.getBoundingClientRect().bottom + 8;
-  let cur = null;
-  $$('#planList .day-head').forEach(h => { if (h.getBoundingClientRect().top <= top + 40) cur = h.id.slice(4); });
-  cur ||= $('#planList .day-head')?.id.slice(4);
-  $$('#dayChips .chip').forEach(c => {
-    const on = c.dataset.day === cur;
-    if (on && !c.classList.contains('on')) bar.scrollTo({ left: c.offsetLeft - bar.clientWidth / 2 + c.clientWidth / 2, behavior: 'smooth' });
-    c.classList.toggle('on', on);
-  });
+
+// ===== 2026-12 大改版：首頁封面、底部面板、記帳總覽（只管畫面，不動資料） =====
+// 首頁最上面的封面：出發前是倒數，旅程中是今天第幾天，結束後是回顧
+function renderCover(now = new Date()) {
+  const t = trip(), today = todayStr(now), box = $('#todayCover'); if (!box) return;
+  const dt = new Date(today + 'T00:00'), time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const dateTxt = `${dt.getMonth() + 1}.${pad(dt.getDate())}`, week = `星期${WEEK[dt.getDay()]}`;
+  let html;
+  if (t.start && today < t.start) {
+    const d = dayDiff(t.start, today), left = t.prep.filter(p => !p.done).length;
+    html = `<div class="cover pre">
+      <div class="cv-k">DEPARTURE<i>·</i>${fmtDate(t.start)} 出發</div>
+      <div class="cv-big"><span class="cv-pre">還有</span><b>${d}</b><span>天</span></div>
+      <div class="cv-sub">${t.prep.length ? (left ? `準備清單還剩 ${left} 項` : '準備清單全部完成') : '還沒有準備清單'}<button type="button" class="link" data-go="prep">打開清單</button></div>
+      <div class="cv-time">${time}</div>
+    </div>`;
+  } else if (t.start && t.end && today <= t.end) {
+    const n = dayDiff(today, t.start) + 1, total = dayDiff(t.end, t.start) + 1;
+    let city = ''; try { city = citiesOn(today).map(c => CITY[c].name).join(' → '); } catch {}
+    const dots = Array.from({ length: Math.min(total, 21) }, (_, i) => `<i class="${i + 1 < n ? 'past' : i + 1 === n ? 'now' : ''}"></i>`).join('');
+    html = `<div class="cover on">
+      <div class="cv-k">DAY ${n} / ${total}${city ? `<i>·</i>${city}` : ''}</div>
+      <div class="cv-big"><b>${dateTxt}</b><span>${week}</span></div>
+      <div class="cv-dots">${dots}</div>
+      <div class="cv-time">${time}</div>
+    </div>`;
+  } else if (t.end && today > t.end) {
+    html = `<div class="cover done">
+      <div class="cv-k">JOURNEY COMPLETE<i>·</i>旅程結束</div>
+      <div class="cv-big"><b>${dayDiff(t.end, t.start) + 1}</b><span>天的回憶</span></div>
+      <div class="cv-sub">花了 ${money(computeSettle().expense - computeSettle().income)}<button type="button" class="link" data-go="settle">看花費統計</button></div>
+      <div class="cv-time">${time}</div>
+    </div>`;
+  } else {
+    html = `<div class="cover">
+      <div class="cv-k">TODAY</div>
+      <div class="cv-big"><b>${dateTxt}</b><span>${week}</span></div>
+      <div class="cv-time">${time}</div>
+    </div>`;
+  }
+  box.innerHTML = html;
 }
-addEventListener('scroll', () => { if (!dayTick) dayTick = requestAnimationFrame(syncDayChip); }, { passive: true });
+
+// 記帳頁最上面：已花多少、預算還剩多少、花在哪
+function renderMoneySummary() {
+  const box = $('#moneySummary'); if (!box) return;
+  const t = trip(), { expense, income } = computeSettle(), net = expense - income, today = todayStr();
+  if (!t.money.length) { box.innerHTML = ''; return; }
+  const todaySum = t.money.filter(r => r.date === today && r.type !== 'income').reduce((s, r) => s + toBase(r), 0);
+  const days = new Set(t.money.filter(r => r.type !== 'income' && r.cat !== '前置費用').map(r => r.date)).size;
+  const tripSpend = t.money.filter(r => r.type !== 'income' && r.cat !== '前置費用').reduce((s, r) => s + toBase(r), 0);
+  const cats = {}; t.money.forEach(r => { if (r.type !== 'income') cats[r.cat] = (cats[r.cat] || 0) + toBase(r); });
+  const top = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  const pct = t.budget ? Math.min(100, net / t.budget * 100) : 0;
+  box.innerHTML = `<div class="msum">
+    <div class="ms-k">TOTAL SPENT<i>·</i>已花費</div>
+    <div class="ms-big">${money(net)}</div>
+    ${t.budget ? `<div class="ms-bar ${net > t.budget ? 'over' : ''}"><i style="width:${pct}%"></i></div>
+      <div class="ms-row"><span>預算 ${money(t.budget)}</span><span>${net > t.budget ? '超出' : '還剩'} ${money(Math.abs(t.budget - net))}</span></div>` : ''}
+    <div class="ms-grid">
+      <div><small>今天</small><b>${money(todaySum)}</b></div>
+      <div><small>平均每天</small><b>${days ? money(tripSpend / days) : '–'}</b></div>
+      <div><small>筆數</small><b>${t.money.length}</b></div>
+    </div>
+    ${top.length ? `<div class="ms-cats"><div class="ms-stack">${top.map(([c, v], i) => `<i class="c${i % 6}" style="flex:${v}"></i>`).join('')}</div>
+      <div class="ms-legend">${top.slice(0, 4).map(([c, v], i) => `<span><i class="c${i}"></i>${esc(c)} ${Math.round(v / expense * 100)}%</span>`).join('')}</div></div>` : ''}
+    <button type="button" class="link ms-more" data-go="settle">看完整統計 ${ic('arrow')}</button>
+  </div>`;
+}
+
+// 底部面板：新增行程、分享資訊、記一筆、匯率換算都從下方滑上來
+const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet'];
+SHEETS.forEach(sel => document.body.append($(sel))); // 移到最外層，才不會被頁面內容蓋住
+function syncSheets() {
+  const open = SHEETS.some(s => !$(s).classList.contains('collapsed'));
+  $('#sheetBack').classList.toggle('on', open);
+  document.body.classList.toggle('sheet-open', open);
+}
+function openMoneyForm(open = true) { $('#moneyForm').classList.toggle('collapsed', !open); syncSheets(); }
+function openConv(open = true) { $('#convSheet').classList.toggle('collapsed', !open); syncSheets(); if (open) renderConverter(); }
+const _openPlanForm = openPlanForm, _openInfoForm = openInfoForm;
+openPlanForm = function (open = true) { _openPlanForm(open); syncSheets(); };
+openInfoForm = function (open = true) { _openInfoForm(open); syncSheets(); };
+function closeSheets() {
+  // 編輯到一半關掉就取消編輯；新增到一半關掉，內容先留著，下次打開還在
+  if (!$('#planForm').classList.contains('collapsed')) { if ($('#planForm').classList.contains('editing')) resetPlanForm(); openPlanForm(false); }
+  if (!$('#infoForm').classList.contains('collapsed')) { if (!$('#infoCancel').hidden) resetInfoForm(); openInfoForm(false); }
+  if (!$('#moneyForm').classList.contains('collapsed')) { if ($('#moneyForm').classList.contains('editing')) resetMoneyForm(); openMoneyForm(false); }
+  openConv(false);
+}
+$('#sheetBack').addEventListener('click', closeSheets);
+document.addEventListener('click', e => { if (e.target.closest('[data-sheet-close]')) closeSheets(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('sheet-open')) closeSheets(); });
+$('#moneyAdd').addEventListener('click', () => openMoneyForm(true));
+$('#moneyList').addEventListener('click', e => { if (e.target.matches('.edit')) openMoneyForm(true); });
+$('#moneyForm').addEventListener('submit', () => { if (!$('#moneyForm').elements.title.value) openMoneyForm(false); }); // 存好了（欄位已清空）才收起
+let moneyWasEditing = false; // 「取消編輯」順便收起面板
+document.addEventListener('click', e => { if (e.target.closest('#moneyReset')) moneyWasEditing = $('#moneyForm').classList.contains('editing'); }, true);
+document.addEventListener('click', e => { if (e.target.closest('#moneyReset') && moneyWasEditing) openMoneyForm(false); });
+// 首頁快捷鍵
+$('#quickBar').addEventListener('click', e => {
+  const q = e.target.closest('[data-quick]')?.dataset.quick; if (!q) return;
+  if (q === 'money') { goTab('money'); setTimeout(() => openMoneyForm(true), 350); }
+  if (q === 'conv') openConv(true);
+  if (q === 'sos') { goTab('settings'); setTimeout(() => scrollToEl(document.getElementById('sec-sos')), 400); }
+});
 
 resetForms();
 resetInfoForm();
@@ -2109,7 +2227,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261215214717';
+const APP_VERSION = '20261215220010';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
