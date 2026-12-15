@@ -1256,3 +1256,225 @@ a.urlchip .ic { width: 14px; height: 14px; margin: 0; }
 .al-name { padding: 0; font-size: 16px; white-space: nowrap; }
 .album small { padding: 0; font-size: 12px; white-space: nowrap; }
 .album-back { min-height: 40px; margin-bottom: 10px; }
+
+/* ================================================================
+   2026-12 改版：更精簡、單手好操作（保留繪本風）
+   - 頂部縮小：插畫只在「即時」出現，其他分頁直接看內容
+   - 底部 5 個主分頁；「準備清單」「統計」改成頁面上方的切換
+   - 行程：日期列固定在上方、捲動自動標出目前日期；新增改成浮動按鈕
+   ================================================================ */
+:root { --muted: #8c7a6b; --nav-h: 64px; --fab-b: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); }
+
+/* ---------- 頂部 ---------- */
+.hero-art { height: 118px; max-height: none; }
+body:not([data-tab=live]) .hero-art { display: none; }
+body:not([data-tab=live]) .hero { padding-top: env(safe-area-inset-top); }
+body:not([data-tab=live]) .hero::after { display: none; }
+.hero { background: linear-gradient(#cfe6ee, var(--sky)); }
+.hero-bar {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 10px 16px 12px;
+  background: var(--card); border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.trip-picker { min-width: 0; gap: 10px; }
+.trip-picker select, .trip-picker select:focus {
+  flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent;
+  font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--ink); text-overflow: ellipsis;
+  -webkit-appearance: none; appearance: none; pointer-events: none;
+}
+/* 只有一個旅程時，名稱就是標題；有多個旅程才顯示下拉箭頭 */
+body.multi-trip .trip-picker select {
+  pointer-events: auto; padding-right: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%236e5c4f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right center / 18px no-repeat;
+}
+.trip-dday {
+  flex: none; padding: 1px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; letter-spacing: .5px;
+  background: var(--red); color: #fff; transform: rotate(-3deg);
+}
+.trip-meta { font-size: 13.5px; gap: 2px 8px; margin-top: 1px; }
+.hero::after { bottom: -11px; }
+
+main { padding-top: 14px; }
+.tab.entering { animation-duration: .45s; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 底部分頁列：5 個 ---------- */
+.tabs { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 2px; border-radius: 20px 20px 0 0; }
+.tabs button.sub-tab { display: none; }
+.tabs button, .tabs button:nth-child(odd), .tabs button:nth-child(even) {
+  min-height: 52px; gap: 2px; padding: 2px 0; font-size: 12px; color: var(--muted); background: transparent; box-shadow: none; transform: none;
+}
+.tabs button .ic {
+  width: 56px; height: 30px; padding: 2px 15px; box-sizing: border-box; border-radius: 999px; margin: 0;
+  transition: background .25s;
+}
+.tabs button.active, body[data-tab=prep] .tabs [data-tab=plan], body[data-tab=settle] .tabs [data-tab=money] {
+  color: var(--ink); background: transparent; box-shadow: none; transform: none; font-weight: 700;
+}
+.tabs button.active .ic, body[data-tab=prep] .tabs [data-tab=plan] .ic, body[data-tab=settle] .tabs [data-tab=money] .ic {
+  background: var(--yellow); stroke-width: 2;
+}
+@media (hover: none) { .tabs button:nth-child(odd):not(.active), .tabs button:nth-child(even):not(.active) { transform: none; } }
+
+/* ---------- 頁內切換（行程表 / 準備清單、記帳 / 統計） ---------- */
+.subnav {
+  display: flex; gap: 4px; padding: 4px; margin: 0 0 14px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--card)); border-radius: 999px;
+}
+.subnav button {
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px 8px;
+  border: 0; border-radius: 999px; background: transparent; box-shadow: none; color: var(--muted); font-size: 15px;
+}
+.subnav button:hover, .subnav button:active { transform: none; box-shadow: none; }
+.subnav button.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: var(--shadow); }
+.subnav .ic { width: 20px; height: 20px; }
+.subnav-n:not(:empty) {
+  min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 99px;
+  background: var(--red); color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+}
+
+/* ---------- 浮動「新增」按鈕 ---------- */
+.plan-add:not(.open) {
+  position: fixed; z-index: 25; bottom: var(--fab-b); right: max(16px, calc(50vw - var(--app-w) / 2 + 16px));
+  width: auto; min-height: 52px; margin: 0; padding: 0 20px 0 16px; font-size: 16px; font-weight: 700;
+  background: var(--yellow); border: 2px solid var(--line); border-radius: 999px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 20%, transparent), 0 10px 24px -8px color-mix(in srgb, var(--ink) 55%, transparent);
+  animation: fabIn .35s cubic-bezier(.3,1.6,.5,1) both;
+}
+.plan-add:not(.open) .ic { width: 22px; height: 22px; stroke-width: 2.4; }
+.plan-add.open { margin: 0 0 12px; min-height: 40px; font-size: 15px; background: transparent; box-shadow: none; border-style: dashed; }
+@keyframes fabIn { from { transform: scale(.6); opacity: 0; } }
+/* 留出浮動按鈕的空間，最後一張卡不會被擋住 */
+#planList, #infoList { padding-bottom: 64px; }
+
+/* ---------- 行程 ---------- */
+#tab-plan .s-banner { margin-bottom: 12px; padding: 8px 12px; font-size: 13.5px; line-height: 1.45; border-style: solid; border-width: 1.5px; }
+.seg-filter { margin: 0 0 10px; }
+.seg-filter button { white-space: nowrap; min-height: 36px; font-size: 14px; padding: 4px 4px; gap: 3px; }
+.seg-filter button .ic { width: 17px; height: 17px; }
+.seg { border-width: 0; background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+.seg label:has(input:checked), .seg button.on { font-weight: 700; }
+
+/* 日期列：固定在最上面，捲動時自動跟著標出目前那天 */
+#dayChips {
+  position: sticky; top: 0; z-index: 7; margin: 0 -14px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 12px -12px color-mix(in srgb, var(--ink) 60%, transparent);
+}
+#dayChips .chip { min-height: 34px; padding: 2px 12px; border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 999px; font-size: 14px; transition: background .2s, color .2s; }
+#dayChips .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+#planList .day-head {
+  top: calc(50px + env(safe-area-inset-top)); z-index: 6; margin: 14px -14px 8px; padding: 6px 14px; border-bottom: 0;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+}
+#dayChips:empty + #planList .day-head { top: env(safe-area-inset-top); }
+#dayChips:empty { display: none; }
+#planList .day-head { scroll-margin-top: calc(50px + env(safe-area-inset-top)); }
+.day-badge { font-size: 16px; padding: 0 12px; transform: none; border: 0; background: var(--coral); }
+#planList .day-head > span:nth-child(2) { font-size: 16px; font-weight: 700; }
+
+/* 卡片：線條更輕、留白一致 */
+.item.pi, .item.flight { border-width: 1px; border-color: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 16px;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 14px -10px color-mix(in srgb, var(--ink) 40%, transparent); }
+.item.pi { border-left-width: 5px; padding: 12px 6px 12px 12px; }
+.item.pi .when b { font-size: 18px; }
+.ptitle { font-size: 17px; font-weight: 700; }
+.item.pi .btns, .item.flight .btns { opacity: .45; }
+.item.transit { padding-top: 8px; padding-bottom: 8px; }
+.item.transit .ptitle { font-size: 15px; font-weight: 400; }
+.item.flight { padding: 12px 8px 12px 16px; }
+.fl-time { font-size: 24px; }
+
+/* ---------- 即時 ---------- */
+.clock { font-size: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.trip-day { border: 0; background: var(--mint); font-size: 15px; }
+.pass { border-width: 1.5px; }
+.pass .label { font-size: 12.5px; letter-spacing: 1.5px; }
+.pass .big { font-weight: 700; }
+.pass .link { font-size: 14px; margin-left: 4px; }
+.countdown { border: 0; padding: 2px 12px; border-radius: 999px; font-size: 14px; }
+
+/* ---------- 資訊 ---------- */
+#tab-info.active { display: flex; flex-direction: column; }
+#tab-info > * { order: 10; }
+#infoPages { order: 1; margin: 0 0 12px; }
+#photoTop { order: 2; }
+#infoNearbyHint { order: 3; }
+#infoForm { order: 4; }
+#infoAddToggle { order: 4; }
+#infoAlbums { order: 5; }
+#infoFilter { order: 6; }
+#infoList { order: 7; }
+#infoNearbyFoot { order: 8; }
+.info-pages button { min-height: 44px; font-size: 16px; }
+.photo-top {
+  min-height: 52px; justify-content: flex-start; gap: 12px; padding: 8px 14px; font-size: 16px; font-weight: 700;
+  border: 1.5px dashed var(--line); background: color-mix(in srgb, var(--yellow) 40%, var(--card)); box-shadow: none; border-radius: 16px;
+}
+.photo-top .ic { width: 26px; height: 26px; }
+.photo-top span { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.photo-top small { font-weight: 400; }
+.geo-bar { padding: 8px 10px 8px 12px; font-size: 13px; border-radius: 14px; }
+.geo-bar button { min-height: 34px; }
+.item.pi.info { border-left-width: 5px; }
+.ihead { padding: 13px 12px 13px 14px; }
+.ihead .ptitle { font-size: 16.5px; }
+#infoFilter button { min-height: 36px; }
+
+/* ---------- 記帳：常用欄位放前面、整體更緊湊 ---------- */
+#moneyForm { gap: 10px; padding: 14px; }
+#moneyForm label { font-size: 13px; gap: 3px; }
+#moneyForm .form-title { order: 0; font-size: 17px; font-weight: 700; }
+#moneyForm label:has([name=title]) { order: 1; }
+#moneyForm label:has([name=amount]) { order: 2; }
+#moneyForm label:has([name=cur]) { order: 3; }
+#moneyForm #amtPreview { order: 4; }
+#moneyForm label:has([name=cat]) { order: 5; }
+#moneyForm label:has([name=pay]) { order: 6; }
+#moneyForm label:has([name=date]) { order: 7; }
+#moneyForm label:has([name=type]) { order: 8; }
+#moneyForm .actions { order: 9; }
+#moneyForm input[name=amount] { font-size: 22px; font-weight: 700; }
+#moneyForm input, #moneyForm select { min-height: 42px; }
+.money-day { border-bottom-width: 1.5px; font-size: 14px; color: var(--muted); }
+
+/* ---------- 統計 ---------- */
+.stat { padding: 12px 14px 10px; }
+.stat::before { display: none; }
+.stat .v { font-size: 20px; }
+
+/* ---------- 更多：功能入口改成整齊的方格 ---------- */
+.jump.chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+.jump .chip {
+  flex-direction: column; justify-content: center; gap: 4px; min-height: 68px; padding: 8px 2px; font-size: 12.5px; text-align: center;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: 16px; background: var(--card); box-shadow: var(--shadow);
+}
+.jump .chip .ic { width: 26px; height: 26px; }
+#tab-settings h3 { scroll-margin-top: 12px; }
+
+/* ---------- 共用：卡片、標題、輸入框 ---------- */
+.card { border-width: 1px; border-color: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 18px; }
+.card::before { display: none; }
+h3 { margin: 24px 0 10px; font-size: 18px; font-weight: 700; }
+input, select, textarea { border-width: 1.5px; border-color: color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 12px; }
+input:focus, select:focus, textarea:focus { border-color: var(--sea-deep); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sea) 70%, transparent); }
+#infoForm textarea { border-width: 1.5px; border-color: color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 12px; }
+.toast { bottom: calc(var(--fab-b) + 60px); }
+.foot { padding-bottom: 90px; font-size: 15px; }
+
+/* 線條統一：細、淡，不再一圈粗黑框 */
+body :is(.card, .stat, .person, table, input, select, textarea, button, .btn, .chip, .progress, .badge, .tag, .city, a.tel, .booking .bk-ic, .countdown, .trip-day, .album, .album-back, .near-card, .s-banner, .locked-day, .geo-bar, .member-row),
+body .item:not(.pi):not(.flight) {
+  border-width: 1.5px; border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+body .item:not(.pi):not(.flight) { border-radius: 16px; box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 14px -10px color-mix(in srgb, var(--ink) 40%, transparent); }
+body :is(button, .btn):not(.ghost):not(.danger):not(.link):not(.icon) { border-color: color-mix(in srgb, var(--ink) 14%, transparent); }
+body button { font-weight: 700; }
+body button.icon, body button.link { font-weight: 400; }
+.progress { height: 14px; background: color-mix(in srgb, var(--ink) 6%, var(--card)); }
+#planList .day-head { flex-wrap: nowrap; min-height: 44px; background: var(--paper); white-space: nowrap; }
+#planList .day-head .count { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#planList .day-head .stamp { flex: none; }
+#infoFilter { align-self: flex-start; }
+#infoFilter button { padding: 4px 16px; }
+#moneyForm input[name=amount] { padding-block: 4px; }
+.seg:not(#_) { border-width: 0; }

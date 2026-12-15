@@ -148,6 +148,7 @@ $('#tabs').addEventListener('click', e => {
   $$('#tabs button').forEach(x => x.classList.toggle('active', x === b));
   $$('.tab').forEach(s => s.classList.remove('active', 'entering'));
   const sec = $('#tab-' + b.dataset.tab);
+  document.body.dataset.tab = b.dataset.tab;
   render();
   sec.classList.add('active');
   void sec.offsetWidth;
@@ -544,7 +545,7 @@ function renderLive() {
     const left = t.prep.filter(p => !p.done).length;
     html += pass({
       label: 'DEPARTURE · 距離出發', title: `還有 ${d} 天！`,
-      sub: t.prep.length ? (left ? `前置作業還剩 ${left} 項` : '前置作業全部完成') : '還沒有前置作業清單',
+      sub: (t.prep.length ? (left ? `準備清單還剩 ${left} 項` : '準備清單全部完成') : '還沒有準備清單') + ` <button type="button" class="link" data-go="prep">打開清單</button>`,
       stubTop: ic('plane'), stubMid: 'D-day', stubBot: `D-${d}`,
     });
   } else if (t.start && t.end && today >= t.start && today <= t.end) {
@@ -1889,6 +1890,44 @@ $('#nearBox').addEventListener('click', e => {
 });
 if (geoOn()) geoStart();
 
+// ===== 介面輔助（2026-12 改版）：只管畫面，不動資料 =====
+// 底部列只留 5 個主分頁；「準備清單」在行程頁上方切換、「統計」在記帳頁上方切換
+document.body.dataset.tab = $('#tabs button.active')?.dataset.tab || 'live';
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]')?.dataset.go;
+  if (go) goTab(go);
+});
+// 頂部：出發倒數 / 旅程第幾天；準備清單剩幾項
+function renderChrome() {
+  const t = trip(), today = todayStr(), el = $('#tripDday');
+  let txt = '';
+  if (t.start && today < t.start) txt = `D-${dayDiff(t.start, today)}`;
+  else if (t.start && t.end && today <= t.end) txt = `Day ${dayDiff(today, t.start) + 1}`;
+  el.textContent = txt; el.hidden = !txt;
+  const left = t.prep.filter(p => !p.done).length;
+  $$('[data-n=prep]').forEach(x => { x.textContent = left || ''; });
+  document.body.classList.toggle('multi-trip', db.trips.length > 1);
+}
+const _render = render;
+render = function () { _render(); renderChrome(); };
+// 行程頁：捲動時，上方日期列自動標出目前看到的那一天
+let dayTick = 0;
+function syncDayChip() {
+  dayTick = 0;
+  if (!$('#tab-plan').classList.contains('active')) return;
+  const bar = $('#dayChips'); if (!bar.children.length) return;
+  const top = bar.getBoundingClientRect().bottom + 8;
+  let cur = null;
+  $$('#planList .day-head').forEach(h => { if (h.getBoundingClientRect().top <= top + 40) cur = h.id.slice(4); });
+  cur ||= $('#planList .day-head')?.id.slice(4);
+  $$('#dayChips .chip').forEach(c => {
+    const on = c.dataset.day === cur;
+    if (on && !c.classList.contains('on')) bar.scrollTo({ left: c.offsetLeft - bar.clientWidth / 2 + c.clientWidth / 2, behavior: 'smooth' });
+    c.classList.toggle('on', on);
+  });
+}
+addEventListener('scroll', () => { if (!dayTick) dayTick = requestAnimationFrame(syncDayChip); }, { passive: true });
+
 resetForms();
 resetInfoForm();
 openInfoForm(false);
@@ -1898,7 +1937,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261214144508';
+const APP_VERSION = '20261215212557';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
