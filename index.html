@@ -13,10 +13,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261215221341">
+<link rel="stylesheet" href="style.css?v=20261215221445">
 </head>
 <body>
-<!-- 開場動畫（2026-12 重新設計）：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
+<!-- 開場動畫（2026-12 重新設計）：距離上次播放超過 10 分鐘就再播（用 localStorage，PWA 放背景不會重置），點一下可跳過 -->
 <div id="splash" aria-hidden="true">
   <div class="sp-glow"></div><div class="sp-stars"></div><div class="sp-grain"></div>
   <div class="sp-kicker">TRAVEL&nbsp;JOURNAL</div>
@@ -43,8 +43,9 @@
 (function () {
   var s = document.getElementById('splash');
   try {
-    if (sessionStorage.getItem('tl-splash') || matchMedia('(prefers-reduced-motion: reduce)').matches) { s.remove(); return; }
-    sessionStorage.setItem('tl-splash', '1');
+    var last = +localStorage.getItem('tl-splash-at') || 0;
+    if (Date.now() - last < 10 * 60 * 1000 || matchMedia('(prefers-reduced-motion: reduce)').matches) { s.remove(); return; }
+    localStorage.setItem('tl-splash-at', Date.now());
   } catch (e) {}
   try {
     var db = JSON.parse(localStorage.getItem('travel-log-v1') || 'null'), t = db && db.trips.find(function (x) { return x.id === db.current; });
@@ -626,6 +627,6 @@
     <div id="convOut" class="conv-out"></div>
   </div>
 </div>
-<script src="app.js?v=20261215221341"></script>
+<script src="app.js?v=20261215221445"></script>
 </body>
 </html>
