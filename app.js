@@ -388,7 +388,7 @@ const mapLink = place => /^https?:\/\//i.test(place || '')
   ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}" target="_blank" rel="noopener">${ic('pin')}${esc(place)}</a>` : '';
 // Google 地圖在韓國無法導航，釜山的行程多給一個 Naver 地圖
 const naverLink = p => p.city === 'busan' && p.place && !/^https?:\/\//i.test(p.place)
-  ? ` <a class="mini" href="https://map.naver.com/p/search/${encodeURIComponent(p.place)}" target="_blank" rel="noopener">Naver</a>` : '';
+  ? ` <a class="mini naver" data-q="${esc(p.place)}" href="https://map.naver.com/p/search/${encodeURIComponent(p.place)}" target="_blank" rel="noopener">Naver</a>` : '';
 
 const planBtns = `<div class="btns">
       <button class="icon edit" title="編輯">${ic('pencil')}</button>
@@ -1890,6 +1890,136 @@ $('#nearBox').addEventListener('click', e => {
 });
 if (geoOn()) geoStart();
 
+// ===== Naver 連結：手機上先開 Naver Map App，沒裝（1.5 秒內沒切走）才開網頁版 =====
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.naver[data-q]');
+  if (!a || !(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)))) return;
+  e.preventDefault();
+  const web = a.href;
+  let left = false;
+  const gone = () => { left = true; };
+  document.addEventListener('visibilitychange', gone, { once: true });
+  addEventListener('pagehide', gone, { once: true });
+  location.href = `nmap://search?query=${encodeURIComponent(a.dataset.q)}&appname=${encodeURIComponent(location.hostname || 'travel-log')}`;
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', gone); removeEventListener('pagehide', gone);
+    if (!left && !document.hidden) location.href = web;
+  }, 1500);
+});
+
+// ===== 天氣＋穿衣建議（2026-12）：資料來自 Open-Meteo（免金鑰），只存在這支手機的 tl-weather，不碰旅程資料 =====
+const WX_KEY = 'tl-weather', WX_TTL = 60 * 60 * 1000;
+const WX_CODE = [
+  [[0], '☀️', '晴'], [[1], '🌤️', '大致晴'], [[2], '⛅', '晴時多雲'], [[3], '☁️', '陰'],
+  [[45, 48], '🌫️', '霧'], [[51, 53, 55, 56, 57], '🌦️', '毛毛雨'], [[61, 63, 66], '🌧️', '雨'], [[65, 67], '🌧️', '大雨'],
+  [[71, 73, 77], '🌨️', '雪'], [[75], '❄️', '大雪'], [[80, 81, 82], '🌦️', '陣雨'], [[85, 86], '🌨️', '陣雪'], [[95, 96, 99], '⛈️', '雷雨'],
+];
+const wxCode = c => { const m = WX_CODE.find(([cs]) => cs.includes(c)); return m ? { icon: m[1], text: m[2] } : { icon: '🌡️', text: '' }; };
+const isSnow = c => [71, 73, 75, 77, 85, 86].includes(c);
+let wxData = (() => { try { return JSON.parse(localStorage.getItem(WX_KEY)) || null; } catch { return null; } })();
+let wxLoading = false, wxFailed = false, wxPick = '', wxTried = 0;
+
+function fetchWeather(force) {
+  if (wxLoading || !navigator.onLine) return;
+  if (!force && wxData && Date.now() - wxData.at < WX_TTL) return;
+  if (!force && Date.now() - wxTried < 5 * 60 * 1000) return; // 失敗後 5 分鐘內不重抓
+  wxLoading = true; wxTried = Date.now();
+  const q = 'daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,wind_speed_10m_max'
+    + '&current=temperature_2m,apparent_temperature,weather_code&timezone=auto&forecast_days=16';
+  Promise.all(Object.entries(CITY_CENTER).map(([c, [lat, lng]]) =>
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&${q}`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => [c, j])))
+    .then(list => {
+      wxData = { at: Date.now(), city: Object.fromEntries(list) };
+      try { localStorage.setItem(WX_KEY, JSON.stringify(wxData)); } catch {}
+      wxFailed = false;
+    })
+    .catch(() => { wxFailed = true; })
+    .finally(() => { wxLoading = false; renderWeather(); });
+}
+
+// 某天人在哪個城市：看那天看得到的行程（驚喜行程不算），沒有就沿用前一天
+function citiesOn(date, t = trip()) {
+  const seen = [];
+  const add = c => { if (c && CITY[c] && !seen.includes(c)) seen.push(c); };
+  t.plan.filter(p => !isLocked(p, t)).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')))
+    .forEach(p => { if (p.date === date) add(p.city); else if (kindOf(p) === 'stay' && p.out && p.date < date && date <= p.out) add(p.city); });
+  if (seen.length) return seen;
+  if (t.start && date > t.start) return citiesOn(addDays(date, -1), t).slice(-1);
+  return ['busan'];
+}
+function wxDay(city, date) {
+  const d = wxData?.city?.[city]?.daily; if (!d) return null;
+  const i = d.time.indexOf(date); if (i < 0) return null;
+  return { code: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i],
+    fmax: d.apparent_temperature_max[i], fmin: d.apparent_temperature_min[i], rain: d.precipitation_probability_max[i] ?? 0, wind: d.wind_speed_10m_max[i] };
+}
+function wearTips(days) {
+  const fmin = Math.min(...days.map(d => d.fmin)), max = Math.max(...days.map(d => d.max)), min = Math.min(...days.map(d => d.min));
+  const rain = Math.max(...days.map(d => d.rain)), wind = Math.max(...days.map(d => d.wind));
+  const tips = [fmin <= -6 ? '羽絨外套加發熱衣和毛衣，毛帽、手套、圍巾都要'
+    : fmin <= 0 ? '厚羽絨或厚大衣，裡面穿發熱衣加毛衣，圍巾手套帶著'
+    : fmin <= 6 ? '大衣或羽絨外套，裡面穿發熱衣或毛衣'
+    : fmin <= 12 ? '厚外套加長袖，晚上多一條圍巾'
+    : fmin <= 18 ? '薄外套加長袖' : '短袖就好，帶件薄外套'];
+  if (max - min >= 8) tips.push(`早晚差 ${Math.round(max - min)} 度，洋蔥式穿法最方便`);
+  if (days.some(d => isSnow(d.code))) tips.push('可能下雪，穿防滑的鞋');
+  if (rain >= 60) tips.push('降雨機率高，帶傘、穿不怕濕的鞋');
+  else if (rain >= 30) tips.push('有可能下雨，包包放把折傘');
+  if (wind >= 30) tips.push('風大，外套選防風的，海邊會更冷');
+  return tips;
+}
+const deg = n => `${Math.round(n)}°`;
+
+function renderWeather() {
+  const box = $('#weatherBox'); if (!box) return;
+  const t = trip(), today = todayStr();
+  if (!t.start || (t.end && today > t.end)) { box.innerHTML = ''; return; }
+  fetchWeather();
+  const from = today < t.start ? t.start : today, last = t.end || t.start;
+  const days = []; for (let d = from; d <= last && days.length < 16; d = addDays(d, 1)) days.push(d);
+  const avail = days.filter(d => citiesOn(d, t).some(c => wxDay(c, d)));
+  if (!avail.length) {
+    box.innerHTML = wxData || wxLoading || !wxFailed
+      ? (today < t.start && dayDiff(t.start, today) > 15 ? `<div class="wx card wx-empty">${ic('cloud')} 出發前 16 天內會出現天氣預報和穿衣建議</div>` : '')
+      : `<div class="wx card wx-empty">${ic('cloud-off')} 天氣暫時抓不到，有網路時會再試</div>`;
+    return;
+  }
+  const sel = avail.includes(wxPick) ? wxPick : avail[0];
+  const cities = citiesOn(sel, t).filter(c => wxDay(c, sel)), list = cities.map(c => wxDay(c, sel));
+  const isToday = sel === today, n = dayDiff(sel, t.start) + 1;
+  const label = isToday ? '今天' : sel === addDays(today, 1) ? '明天' : `Day ${n}・${fmtDate(sel).replace(/（.）/, '')}`;
+  const rows = cities.map((c, i) => {
+    const w = list[i], cur = isToday && wxData.city[c].current, k = wxCode(cur ? cur.weather_code : w.code);
+    return `<div class="wx-main">
+      <div class="wx-ic">${k.icon}</div>
+      <div class="wx-now">${cur ? `<b>${deg(cur.temperature_2m)}</b><small>體感 ${deg(cur.apparent_temperature)}</small>` : `<b>${deg(w.max)}</b><small>最低 ${deg(w.min)}</small>`}</div>
+      <div class="wx-meta"><span class="wx-city">${CITY[c].name}・${label}</span>
+        <span>${k.text}　${deg(w.min)} / ${deg(w.max)}　降雨 ${w.rain}%</span></div>
+    </div>`;
+  }).join('');
+  const strip = avail.length > 1 ? `<div class="wx-days">${avail.map(d => {
+    const c = citiesOn(d, t).filter(x => wxDay(x, d)).pop(), w = wxDay(c, d);
+    return `<button type="button" class="wx-day ${d === sel ? 'on' : ''}" data-wxday="${d}">
+      <small>${d === today ? '今天' : `D${dayDiff(d, t.start) + 1}`}</small><span>${wxCode(w.code).icon}</span>
+      <b>${deg(w.max)}</b><small>${deg(w.min)}</small><i class="dot ${c}"></i></button>`;
+  }).join('')}</div>` : '';
+  const at = new Date(wxData.at);
+  box.innerHTML = `<div class="wx card">
+    ${rows}
+    <div class="wx-wear"><span class="wx-wear-h">${ic('suitcase')} 穿衣建議</span>
+      <ul>${wearTips(list).map(s => `<li>${s}</li>`).join('')}</ul></div>
+    ${strip}
+    <div class="wx-foot">${wxFailed || !navigator.onLine ? '離線中，顯示' : '更新於'} ${fmtDate(todayStr(at)).replace(/（.）/, '')} ${pad(at.getHours())}:${pad(at.getMinutes())}・Open-Meteo</div>
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wxday]'); if (!b) return;
+  wxPick = b.dataset.wxday; renderWeather();
+});
+window.addEventListener('online', () => fetchWeather(true));
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderWeather(); });
+
 // ===== 介面輔助（2026-12 改版）：只管畫面，不動資料 =====
 // 底部列只留 5 個主分頁；「準備清單」在行程頁上方切換、「統計」在記帳頁上方切換
 document.body.dataset.tab = $('#tabs button.active')?.dataset.tab || 'live';
@@ -1907,6 +2037,7 @@ function renderChrome() {
   const left = t.prep.filter(p => !p.done).length;
   $$('[data-n=prep]').forEach(x => { x.textContent = left || ''; });
   document.body.classList.toggle('multi-trip', db.trips.length > 1);
+  renderWeather();
 }
 const _render = render;
 render = function () { _render(); renderChrome(); };
@@ -1937,7 +2068,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261215212557';
+const APP_VERSION = '20261215213457';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

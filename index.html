@@ -16,24 +16,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261215212557">
+<link rel="stylesheet" href="style.css?v=20261215213457">
 </head>
 <body>
-<!-- 開場動畫：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
+<!-- 開場動畫（2026-12 重新設計）：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
 <div id="splash" aria-hidden="true">
-  <div class="sp-sun"><i></i></div>
-  <div class="sp-cloud c1"></div><div class="sp-cloud c2"></div><div class="sp-cloud c3"></div>
-  <div class="sp-stars"><svg class="ic s1"><use href="#ic-sparkle"/></svg><svg class="ic s2"><use href="#ic-sparkle"/></svg><svg class="ic s3"><use href="#ic-sparkle"/></svg><svg class="ic s4"><use href="#ic-sparkle"/></svg></div>
-  <svg class="sp-map" viewBox="0 0 300 190">
-    <path id="spRoute" class="sp-route" d="M52 150 Q150 -20 248 140" pathLength="1"/>
-    <g transform="translate(52,150)"><g class="sp-pin p1"><use href="#ic-pin" x="-20" y="-40" width="40" height="40"/></g><text class="sp-city" x="0" y="22" text-anchor="middle">釜山</text></g>
-    <g transform="translate(248,140)"><g class="sp-pin p2"><use href="#ic-pin" x="-20" y="-40" width="40" height="40"/></g><text class="sp-city" x="0" y="22" text-anchor="middle">福岡</text></g>
-    <g class="sp-plane"><use href="#ic-plane" x="-24" y="-24" width="48" height="48"/><animateMotion dur="1.5s" begin="0.9s" fill="freeze" rotate="auto" calcMode="spline" keySplines=".45 0 .25 1" keyTimes="0;1"><mpath href="#spRoute"/></animateMotion></g>
+  <div class="sp-glow"></div><div class="sp-stars"></div><div class="sp-grain"></div>
+  <div class="sp-kicker">TRAVEL&nbsp;JOURNAL</div>
+  <svg class="sp-seal" viewBox="0 0 260 260">
+    <defs>
+      <path id="spRing" d="M130 130 m-101 0 a101 101 0 1 1 202 0 a101 101 0 1 1 -202 0"/>
+      <path id="spRoute" d="M84 100 C 120 62, 182 92, 178 160"/>
+      <mask id="spRouteMask" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="260"><path class="sp-route-draw" d="M84 100 C 120 62, 182 92, 178 160" pathLength="1"/></mask>
+    </defs>
+    <circle class="sp-ring" cx="130" cy="130" r="118" pathLength="1"/>
+    <circle class="sp-ring2" cx="130" cy="130" r="86"/>
+    <g class="sp-ringtext"><text><textPath href="#spRing" id="spRingText">BON VOYAGE ・ BUSAN ・ FUKUOKA ・ 2026 ・ BON VOYAGE ・ BUSAN ・ FUKUOKA ・ 2026 ・</textPath></text></g>
+    <use href="#spRoute" class="sp-route" mask="url(#spRouteMask)"/>
+    <g class="sp-pt p1" transform="translate(84,100)"><circle r="4.5"/><circle class="sp-halo" r="4.5"/><text x="-10" y="-12" text-anchor="middle">釜山</text></g>
+    <g class="sp-pt p2" transform="translate(178,160)"><circle r="4.5"/><circle class="sp-halo" r="4.5"/><text x="2" y="26" text-anchor="middle">福岡</text></g>
+    <g class="sp-plane"><use href="#ic-plane" x="-13" y="-13" width="26" height="26"/><animateMotion dur="1.6s" begin="0.75s" fill="freeze" rotate="auto" calcMode="spline" keySplines=".5 0 .2 1" keyTimes="0;1"><mpath href="#spRoute"/></animateMotion></g>
   </svg>
   <div class="sp-title" id="spTitle">旅行手帳</div>
-  <div class="sp-sub" id="spSub">釜山 × 福岡</div>
+  <div class="sp-line"></div>
+  <div class="sp-sub" id="spSub"></div>
   <div class="sp-badge" id="spBadge" hidden></div>
-  <div class="sp-sea"><i class="w1"></i><i class="w2"></i><svg class="ic sp-ferry"><use href="#ic-ferry"/></svg></div>
 </div>
 <script>
 (function () {
@@ -47,15 +54,19 @@
     if (t) {
       document.getElementById('spTitle').textContent = t.name;
       if (t.start) {
-        var d = Math.round((new Date(t.start + 'T00:00') - new Date(new Date().toDateString())) / 864e5), e = t.end ? Math.round((new Date(t.end + 'T00:00') - new Date(new Date().toDateString())) / 864e5) : d;
-        document.getElementById('spSub').textContent = d > 0 ? '還有 ' + d + ' 天出發' : e >= 0 ? '旅行進行中，玩得開心！' : '旅行回憶';
-        var bd = document.getElementById('spBadge'); if (d > 0) { bd.textContent = 'D-' + d; bd.hidden = false; } else if (e >= 0) { bd.textContent = 'GO!'; bd.hidden = false; }
+        var f = function (x) { return x.slice(5).replace('-', '.'); };
+        document.getElementById('spSub').textContent = t.start.slice(0, 4) + '.' + f(t.start) + (t.end && t.end !== t.start ? '  ―  ' + f(t.end) : '');
+        document.getElementById('spRingText').textContent = ('BON VOYAGE ・ ' + t.start.slice(0, 4) + ' ・ BUSAN ・ FUKUOKA ・ ').repeat(2);
+        var today = new Date(new Date().toDateString()), d = Math.round((new Date(t.start + 'T00:00') - today) / 864e5), e = t.end ? Math.round((new Date(t.end + 'T00:00') - today) / 864e5) : d;
+        var bd = document.getElementById('spBadge');
+        if (d > 0) { bd.innerHTML = '<b>D-' + d + '</b><span>還有 ' + d + ' 天出發</span>'; bd.hidden = false; }
+        else if (e >= 0) { bd.innerHTML = '<b>DAY ' + (1 - d) + '</b><span>旅程進行中</span>'; bd.hidden = false; }
       }
     }
   } catch (e) {}
-  function done() { if (!s.parentNode) return; s.classList.add('out'); setTimeout(function () { s.remove(); }, 600); }
+  function done() { if (!s.parentNode || s.classList.contains('out')) return; s.classList.add('out'); setTimeout(function () { s.remove(); }, 800); }
   s.addEventListener('click', done);
-  setTimeout(done, 3600);
+  setTimeout(done, 3300);
 })();
 </script>
 
@@ -304,6 +315,7 @@
     <div class="clock" id="clock"></div>
     <div id="nearBox"></div>
     <div id="liveBox"></div>
+    <div id="weatherBox"></div>
     <div id="bookingToday"></div>
     <h3>今日行程</h3>
     <div id="todayList"></div>
@@ -600,6 +612,6 @@
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
-<script src="app.js?v=20261215212557"></script>
+<script src="app.js?v=20261215213457"></script>
 </body>
 </html>
