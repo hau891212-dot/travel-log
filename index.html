@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>釜山 × 福岡 旅遊手帳</title>
-<meta name="theme-color" content="#cfe6ee">
+<meta name="theme-color" content="#f6f2ea">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,10 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261215213457">
+<link rel="stylesheet" href="style.css?v=20261215214717">
 </head>
 <body>
 <!-- 開場動畫（2026-12 重新設計）：每次打開 app 播一次（同一次使用中切換不會重播），點一下可跳過 -->
@@ -291,6 +288,11 @@
   </svg>
 
   <div class="hero-bar">
+    <svg class="hero-seal" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30"/><circle class="in" cx="32" cy="32" r="22"/>
+      <path class="rt" d="M20 25 C 29 15, 45 22, 44 40"/><circle class="pt" cx="20" cy="25" r="2.4"/><circle class="pt" cx="44" cy="40" r="2.4"/>
+    </svg>
+    <div class="hero-kicker">TRAVEL JOURNAL</div>
     <div class="trip-picker">
       <select id="tripSelect" aria-label="選擇旅程"></select>
       <span class="trip-dday" id="tripDday" hidden></span>
@@ -313,9 +315,9 @@
   <!-- 即時 -->
   <section id="tab-live" class="tab active">
     <div class="clock" id="clock"></div>
+    <div id="weatherBox"></div>
     <div id="nearBox"></div>
     <div id="liveBox"></div>
-    <div id="weatherBox"></div>
     <div id="bookingToday"></div>
     <h3>今日行程</h3>
     <div id="todayList"></div>
@@ -612,6 +614,6 @@
 <footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
-<script src="app.js?v=20261215213457"></script>
+<script src="app.js?v=20261215214717"></script>
 </body>
 </html>

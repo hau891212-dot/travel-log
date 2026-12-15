@@ -40,7 +40,7 @@
 html { background: var(--paper); }
 body {
   margin: 0; color: var(--ink); min-height: 100vh;
-  font: 16px/1.6 "Fluffy", "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   background:
     radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px,
     var(--paper);
@@ -72,7 +72,7 @@ a { color: var(--sea-deep); }
 .hero-art { display: block; width: 100%; height: auto; max-height: 260px; }
 .hero-art .sky { fill: var(--sky); }
 .hero-label {
-  font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 20px; font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 20px; font-weight: 700;
   fill: var(--card); stroke: var(--ink); stroke-width: 4px; paint-order: stroke; letter-spacing: 1px;
 }
 .hero-art .rays { transform-box: view-box; transform-origin: 400px 55px; animation: spin 24s linear infinite; }
@@ -205,8 +205,8 @@ button.icon:hover { color: var(--ink); transform: rotate(-12deg) scale(1.2); }
 .item.done .title { text-decoration: line-through wavy var(--coral); }
 .item.now { background: color-mix(in srgb, var(--yellow) 30%, var(--card)); box-shadow: 4px 4px 0 var(--coral); }
 .item.past { opacity: .5; }
-.time { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 19px; font-weight: 700; min-width: 96px; }
-.amt { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.time { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 19px; font-weight: 700; min-width: 96px; }
+.amt { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 20px; font-weight: 700; white-space: nowrap; }
 .amt.income { color: var(--pos); }
 .overdue { color: var(--neg); }
 
@@ -234,7 +234,7 @@ input[type=checkbox]:checked {
 
 .day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 26px 0 12px; font-size: 18px; }
 .day-badge {
-  font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-weight: 700; font-size: 20px; padding: 0 14px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-weight: 700; font-size: 20px; padding: 0 14px;
   background: var(--coral); color: #2d2a32; border: 2.5px solid var(--ink); border-radius: var(--r2);
   transform: rotate(-3deg); box-shadow: var(--shadow);
 }
@@ -259,7 +259,7 @@ input[type=checkbox]:checked {
 .progress > div::after { content: ""; position: absolute; right: -14px; top: -18px; width: 28px; height: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a4a44' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='9' y='4.5' width='3' height='4' fill='%23ffb8ac'/%3E%3Crect x='6.5' y='8.5' width='10' height='5' fill='%23fff'/%3E%3Cpath d='M2 13.5H22L19 18.5H5Z' fill='%23fff'/%3E%3Cpath d='M3.5 15.8H20.5' stroke='%234a9cc4'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 /* ========== 即時：登機證 ========== */
-.clock { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 20px; color: var(--muted); margin-bottom: 12px; }
+.clock { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 20px; color: var(--muted); margin-bottom: 12px; }
 .pass {
   position: relative; display: flex; margin-bottom: 18px; background: var(--card);
   border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: var(--shadow-lg);
@@ -278,11 +278,11 @@ input[type=checkbox]:checked {
 }
 .pass::before { top: -12px; clip-path: inset(50% 0 0 0); }
 .pass::after { bottom: -12px; clip-path: inset(0 0 50% 0); }
-.pass .label { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 15px; letter-spacing: 2px; color: var(--muted); }
+.pass .label { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 15px; letter-spacing: 2px; color: var(--muted); }
 .pass .big { font-size: 26px; line-height: 1.3; margin: 4px 0; }
 .stub-k { font-size: 30px; }
 .stub-v { font-size: 18px; }
-.stub-t { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 22px; font-weight: 700; }
+.stub-t { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 22px; font-weight: 700; }
 .pass.now { animation: wiggle 3.5s ease-in-out infinite; }
 @keyframes wiggle { 0%, 90%, 100% { transform: rotate(0); } 93% { transform: rotate(-1deg); } 96% { transform: rotate(1deg); } }
 .live-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--coral); animation: ping 1.4s ease-out infinite; }
@@ -302,7 +302,7 @@ input[type=checkbox]:checked {
 .stat:nth-child(even) { border-radius: var(--r2); transform: rotate(.8deg); }
 .stat:nth-child(odd) { transform: rotate(-.8deg); }
 .stat .k { font-size: 14px; color: var(--muted); }
-.stat .v { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 24px; font-weight: 700; }
+.stat .v { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 24px; font-weight: 700; }
 
 .table-wrap { overflow-x: auto; }
 table {
@@ -319,7 +319,7 @@ th { font-size: 14px; color: var(--muted); font-weight: 400; background: color-m
 .transfer .arrow { display: inline-block; margin: 0 6px; animation: nudge 1.2s ease-in-out infinite; }
 @keyframes nudge { 50% { transform: translateX(5px); } }
 
-.foot { position: relative; z-index: 1; text-align: center; padding: 20px 16px 30px; color: var(--muted); font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 18px; }
+.foot { position: relative; z-index: 1; text-align: center; padding: 20px 16px 30px; color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 18px; }
 
 /* ========== 轉場動畫 ========== */
 .tab.entering { animation: pageIn .6s cubic-bezier(.2,.9,.3,1.25) both; transform-origin: 50% 0; }
@@ -435,7 +435,7 @@ button.icon { min-width: 36px; min-height: 36px; }
 .person:nth-child(even) { border-radius: var(--r2); }
 .person-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .person-name { font-size: 20px; }
-.person-net { font-family: "Fluffy", "Huninn", "PingFang TC", sans-serif; font-size: 24px; font-weight: 700; }
+.person-net { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 24px; font-weight: 700; }
 .person-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 6px 0 8px; font-size: 14px; color: var(--muted); }
 .person-rows b { color: var(--ink); font-weight: 400; float: right; }
 .badge { display: inline-block; padding: 1px 12px; border: 2px solid var(--ink); border-radius: var(--r2); font-size: 15px; }
@@ -1427,31 +1427,239 @@ body button.icon, body button.link { font-weight: 400; }
 #moneyForm input[name=amount] { padding-block: 4px; }
 .seg:not(#_) { border-width: 0; }
 
-/* ===== 天氣＋穿衣建議 ===== */
-.wx { padding: 14px 14px 10px; margin: 14px 0 6px; background: linear-gradient(160deg, var(--sky), #fff 70%); }
-.wx-empty { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; padding: 12px 14px; background: var(--card); }
-.wx-main { display: grid; grid-template-columns: 48px auto 1fr; align-items: center; gap: 10px; }
-.wx-main + .wx-main { margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed rgb(90 74 68 / .15); }
-.wx-ic { font-size: 38px; line-height: 1; text-align: center; }
-.wx-now { display: flex; flex-direction: column; line-height: 1.1; }
-.wx-now b { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
-.wx-now small { color: var(--muted); font-size: 12px; }
-.wx-meta { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); text-align: right; }
-.wx-city { color: var(--ink); font-weight: 700; font-size: 15px; }
-.wx-wear { margin-top: 12px; background: rgb(255 231 163 / .45); border-radius: 12px; padding: 9px 12px; }
-.wx-wear-h { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
-.wx-wear ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
-.wx-days { display: flex; gap: 6px; overflow-x: auto; margin: 12px -14px 0; padding: 2px 14px 4px; scrollbar-width: none; }
-.wx-days::-webkit-scrollbar { display: none; }
-body .wx-day { flex: 0 0 auto; min-width: 50px; display: flex; flex-direction: column; align-items: center; gap: 1px;
-  padding: 6px 4px; border-radius: 12px; background: rgb(255 255 255 / .75); border: 1.5px solid rgb(90 74 68 / .12); box-shadow: none; font: inherit; color: var(--ink); }
-body .wx-day.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-.wx-day small { font-size: 11px; opacity: .75; }
-.wx-day span { font-size: 18px; line-height: 1.2; }
-.wx-day b { font-size: 14px; }
-.wx-day .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 2px; }
-.wx-day .dot.busan { background: var(--sea-deep); } .wx-day .dot.fukuoka { background: var(--red); }
-.wx-foot { margin-top: 8px; font-size: 11px; color: var(--muted); text-align: right; }
+/* ===== 天氣＋穿衣建議：首頁一行，點開才展開 ===== */
+.wxi { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#weatherBox { margin: 10px 0 4px; }
+html body button.wx-line, .wx-line.off { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 12px; text-align: left;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; font: inherit; font-size: 14px; }
+.wx-line.off { color: var(--muted); }
+.wx-line .wxi { color: var(--ink); }
+.wx-l-main { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.wx-l-main b { color: var(--ink); font-weight: 600; margin-right: 2px; }
+.wx-l-main i { font-style: normal; margin: 0 4px; color: var(--gold); }
+html body .wx-line .wx-chev { width: 16px; height: 16px; stroke: var(--muted); transform: rotate(90deg); transition: transform .25s; }
+html body .wx-line[aria-expanded="true"] { border-radius: 14px 14px 0 0; border-bottom-color: transparent; }
+html body .wx-line[aria-expanded="true"] .wx-chev { transform: rotate(-90deg); }
+.wx-panel { background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; padding: 2px 14px 10px; animation: wxIn .25s ease; }
+@keyframes wxIn { from { opacity: 0; transform: translateY(-4px); } }
+.wx-city-row + .wx-city-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wx-c-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.wx-c-name { color: var(--ink); font-weight: 600; font-size: 14px; }
+.wx-hours { display: flex; gap: 4px; overflow-x: auto; margin: 8px -14px 0; padding: 0 14px; scrollbar-width: none; }
+.wx-hours::-webkit-scrollbar, .wx-days::-webkit-scrollbar { display: none; }
+.wx-h { flex: 0 0 auto; min-width: 42px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink); }
+.wx-h small { font-size: 11px; color: var(--muted); }
+.wx-h small.wx-r { color: var(--busan-ink); }
+.wx-h b { font: 400 16px/1 var(--serif); }
+.wx-h .wxi { width: 20px; height: 20px; }
+.wx-sub { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 12px; letter-spacing: .08em; color: var(--gold); }
+.wx-sub::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.wx-tips { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.wx-tips li::marker { color: var(--gold); }
+.wx-days { display: flex; gap: 6px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 4px; scrollbar-width: none; }
+html body button.wx-day { flex: 0 0 auto; min-width: 48px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 4px; border-radius: 12px; background: transparent; color: var(--ink); border: 1px solid var(--line); box-shadow: none; font: inherit; }
+html body button.wx-day.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.wx-day small { font-size: 11px; opacity: .7; }
+.wx-day b { font: 400 15px/1 var(--serif); }
+.wx-day .wxi { width: 20px; height: 20px; }
+.wx-day .dot { width: 5px; height: 5px; border-radius: 50%; margin-top: 2px; }
+html body .wx-day .dot.busan { background: var(--busan-ink); } html body .wx-day .dot.fukuoka { background: var(--fukuoka-ink); }
+html body .wx-day.on .dot { box-shadow: 0 0 0 1.5px var(--card); }
+.wx-foot { margin-top: 10px; font-size: 11px; color: var(--muted); text-align: right; }
+.wx-mini { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 5px; border: 1px solid var(--line); border-radius: 999px;
+  font: 400 13px/1.4 var(--serif); color: var(--ink); background: var(--card); white-space: nowrap; }
+.wx-mini .wxi { width: 15px; height: 15px; stroke-width: 1.6; }
+
+/* ================================================================
+   2026-12 質感淺色主題：跟開場動畫同一套語言
+   象牙白紙底、深藍文字、細金線、襯線英文數字、柔和陰影
+   ================================================================ */
+:root {
+  --paper: #f6f2ea; --card: #fffdf9; --ink: #1f2a44; --muted: #858b99;
+  --line: rgb(31 42 68 / .12); --line-2: rgb(31 42 68 / .2);
+  --gold: #b08d57; --gold-soft: #e9d6ae; --champagne: #f3ead7;
+  --sky: #eef2f7; --sea: #e7edf5; --sea-deep: #3d5a87; --coral: #ecd8cf; --yellow: #f3ead7; --mint: #e3ebe2;
+  --red: #b5675a; --glass: #eef2f7; --pos: #4f8a64; --neg: #b85c52;
+  --busan: #e2eaf5; --fukuoka: #f5e6e1; --move: #f3ecdc; --busan-ink: #4a6fa5; --fukuoka-ink: #c07565;
+  --r1: 16px; --r2: 16px;
+  --shadow: 0 1px 2px rgb(31 42 68 / .04), 0 6px 18px -10px rgb(31 42 68 / .16);
+  --shadow-lg: 0 1px 2px rgb(31 42 68 / .05), 0 14px 30px -16px rgb(31 42 68 / .22);
+  --serif: "Didot", "Bodoni 72", "Bodoni MT", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+html { background: var(--paper); }
+html body {
+  font-family: var(--sans); color: var(--ink); letter-spacing: .01em;
+  background:
+    var(--grain),
+    radial-gradient(70% 38% at 100% 0%, rgb(214 226 242 / .55), transparent 70%),
+    radial-gradient(80% 40% at 0% 100%, rgb(243 220 200 / .45), transparent 70%),
+    var(--paper);
+  background-attachment: fixed;
+}
+.doodles, .hero-art, .hero::after { display: none !important; }
+a { color: var(--sea-deep); }
+.muted { color: var(--muted); }
+
+/* ---------- 線條、圓角、陰影：一律細、柔 ---------- */
+html body :is(.card, .item, .stat, .pass, .person, table, input, select, button, .btn, .chip, .day-badge,
+    .progress, .badge, .countdown, .trip-day, .tag, .city, a.tel, .booking .bk-ic, .seg) {
+  border-width: 1px; border-color: var(--line);
+}
+html body :is(.card, .stat, .person, .item, .pass, .booking, form.card) { background: var(--card); box-shadow: var(--shadow); }
+html body :is(.card, .stat, .person) { border-radius: 18px; }
+html body :is(.card, .stat)::before { display: none; }
+html body :is(.item, .item.pi, .item.flight) { border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); }
+html body .item.pi { border-left: 3px solid var(--sea-deep); }
+html body .item.pi.spot { border-left-color: var(--busan-ink); }
+html body .item.pi.stay { border-left-color: var(--gold); }
+html body .item.pi.transit { border-left-color: #c9b27c; }
+html body .item.pi.cont { background: linear-gradient(90deg, rgb(243 234 215 / .5), var(--card) 40%); border-left-style: dashed; }
+html body .item.now { background: linear-gradient(90deg, rgb(243 234 215 / .8), var(--card) 60%); box-shadow: 0 0 0 1px var(--gold-soft), var(--shadow); }
+.item.pi .when b { font-weight: 600; letter-spacing: .02em; }
+.ptitle { font-weight: 600; font-size: 17px; }
+.pchip { background: rgb(31 42 68 / .05); color: var(--ink); }
+.pchip.soft { background: var(--champagne); } .pchip.mode { background: var(--champagne); }
+.pchip .dot { border: 0; } .pchip .dot.busan { background: var(--busan-ink); } .pchip .dot.fukuoka { background: var(--fukuoka-ink); } .pchip .dot.move { background: var(--gold); }
+a.urlchip, .plinks a.mini { background: #fff; border: 1px solid var(--line-2); color: var(--sea-deep); }
+
+/* ---------- 標題 ---------- */
+html body h3 {
+  display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; padding: 0; background: none;
+  font-size: 16px; font-weight: 600; letter-spacing: .12em; color: var(--ink); text-decoration: none;
+}
+html body h3::before { content: ""; width: 18px; height: 1px; background: var(--gold); flex: none; }
+html body h3::after { content: none; }
+
+/* ---------- 頂部 ---------- */
+html body .hero { background: transparent; border: 0; }
+html body .hero-bar {
+  position: relative; padding: 12px 84px 14px 18px; background: rgb(255 253 249 / .78);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line);
+}
+.hero-kicker { font: 500 10px/1 var(--serif); letter-spacing: .42em; color: var(--gold); margin: 2px 0 6px; }
+.hero-seal { position: absolute; right: 18px; top: 50%; width: 52px; height: 52px; margin-top: -26px; fill: none; }
+.hero-seal circle { stroke: var(--gold); stroke-width: 1; }
+.hero-seal .in { stroke: rgb(176 141 87 / .35); stroke-width: .8; }
+.hero-seal .rt { stroke: var(--ink); stroke-width: 1.1; stroke-dasharray: 2 3; stroke-linecap: round; opacity: .7; }
+.hero-seal .pt { fill: var(--gold); stroke: none; }
+html body .trip-picker select, html body .trip-picker select:focus { font-size: 23px; font-weight: 600; letter-spacing: .06em; color: var(--ink); }
+html body .trip-dday {
+  transform: none; background: transparent; color: var(--gold); border: 1px solid var(--gold); padding: 1px 10px 0;
+  font: 600 13px/1.5 var(--serif); letter-spacing: .08em;
+}
+html body .trip-meta { color: var(--muted); font-size: 13px; letter-spacing: .04em; }
+
+/* ---------- 底部分頁列 ---------- */
+html body .tabs {
+  background: rgb(255 253 249 / .88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: 0 -10px 30px -20px rgb(31 42 68 / .25);
+}
+html body .tabs button { color: var(--muted); font-weight: 500; letter-spacing: .06em; }
+html body .tabs button .ic { background: transparent; color: inherit; }
+html body .tabs button.active, html body[data-tab=prep] .tabs [data-tab=plan], html body[data-tab=settle] .tabs [data-tab=money] { color: var(--ink); font-weight: 600; }
+html body .tabs button.active .ic, html body[data-tab=prep] .tabs [data-tab=plan] .ic, html body[data-tab=settle] .tabs [data-tab=money] .ic {
+  background: rgb(176 141 87 / .16); color: var(--ink); }
+
+/* ---------- 按鈕、表單 ---------- */
+html body :is(button, .btn) { background: var(--card); color: var(--ink); border-color: var(--line-2); box-shadow: none; font-weight: 500; letter-spacing: .06em; }
+html body :is(button[type=submit], form button:not([type]), .btn.primary, button.primary) { background: var(--ink); color: var(--card); border-color: var(--ink); }
+html body :is(button, .btn):hover { transform: none; }
+html body :is(button, .btn):active { transform: scale(.98); box-shadow: none; }
+html body :is(button.ghost, .btn.ghost, button[type=reset], #moneyReset, #planReset) { background: var(--card); color: var(--ink); border-color: var(--line-2); }
+html body button.danger { background: var(--card); color: var(--neg); border-color: rgb(184 92 82 / .45); box-shadow: none; }
+html body button.icon { background: none; border: 0; color: var(--muted); }
+html body button.link { background: none; border: 0; color: var(--sea-deep); letter-spacing: .02em; font-weight: 500; }
+html body :is(input, select, textarea) { background: #fff; border-radius: 12px; border: 1px solid var(--line-2); color: var(--ink); }
+html body :is(input, select, textarea):focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb(176 141 87 / .18); }
+html body input[type=checkbox] { border-radius: 6px; border: 1px solid var(--line-2); }
+html body input[type=checkbox]:checked { background-color: var(--ink); border-color: var(--ink); }
+html body form.editing { box-shadow: 0 0 0 1px var(--gold), var(--shadow); }
+html body .plan-add:not(.open) { background: var(--ink); color: var(--card); border: 0; box-shadow: 0 10px 24px -10px rgb(31 42 68 / .55); }
+html body .plan-add:not(.open) .ic { color: var(--gold-soft); stroke: var(--gold-soft); }
+html body .plan-add.open { background: var(--card); color: var(--ink); }
+
+/* ---------- 切換列、膠囊 ---------- */
+html body .seg { background: rgb(31 42 68 / .05); border: 0; padding: 3px; }
+html body .seg:not(#_) { border-width: 0; }
+html body :is(.seg label, .seg button) { color: var(--muted); letter-spacing: .06em; background: transparent; }
+html body :is(.seg label:has(input:checked), .seg button.on) { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(31 42 68 / .08), 0 4px 10px -6px rgb(31 42 68 / .2); font-weight: 600; }
+html body .subnav-n { background: var(--gold); color: #fff; }
+html body .chip, html body .day-chips .chip, html body .jump .chip { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: none; transform: none; }
+html body .chip.on, html body #dayChips .chip.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+html body #dayChips { background: rgb(246 242 234 / .9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+html body .day-badge { transform: none; background: var(--ink); color: var(--card); border: 0; border-radius: 6px; font: 600 13px/1.6 var(--serif); letter-spacing: .1em; padding: 1px 9px; }
+html body #planList .day-head { background: rgb(246 242 234 / .94); border-bottom: 1px solid var(--line); font-weight: 600; letter-spacing: .04em; }
+html body .stamp { border: 1px solid currentColor; background: transparent; transform: none; font-size: 12px; letter-spacing: .12em; border-radius: 99px; padding: 0 9px; }
+html body .stamp.busan { color: var(--busan-ink); } html body .stamp.fukuoka { color: var(--fukuoka-ink); }
+html body .city { background: var(--busan); border: 0; }
+html body .badge, html body .tag { background: var(--champagne); color: var(--ink); border: 0; }
+html body .trip-day { background: transparent; border: 1px solid var(--gold-soft); color: var(--ink); border-radius: 99px; letter-spacing: .06em; }
+
+/* ---------- 即時：登機證 ---------- */
+html body .clock { font-size: 14px; letter-spacing: .14em; color: var(--muted); font-family: var(--sans); }
+html body .clock .ic { color: var(--gold); }
+html body .pass { border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); background: var(--card); animation: none; }
+html body .pass::before, html body .pass::after { background: var(--paper); border: 1px solid var(--line); width: 18px; height: 18px; }
+html body .pass-stub { background: linear-gradient(180deg, var(--champagne), #fbf6ec); color: var(--ink); border-left: 1px dashed var(--line-2); }
+html body .pass.busan .pass-stub { background: linear-gradient(180deg, var(--busan), #f6f9fd); }
+html body .pass.fukuoka .pass-stub { background: linear-gradient(180deg, var(--fukuoka), #fdf8f6); }
+html body .pass .label { font: 500 11px/1.4 var(--sans); letter-spacing: .2em; color: var(--gold); }
+html body .pass .big { font-weight: 600; letter-spacing: .03em; }
+html body .stub-t { font: 600 22px/1.2 var(--serif); letter-spacing: .04em; }
+html body .stub-v { font-size: 15px; letter-spacing: .12em; }
+html body .stub-k .ic { color: var(--ink); }
+html body .countdown { background: var(--champagne); color: var(--ink); border: 0; border-radius: 99px; font-size: 13px; letter-spacing: .04em; padding: 2px 12px; }
+html body .live-dot { background: var(--gold); }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(176 141 87 / .6); } 100% { box-shadow: 0 0 0 10px transparent; } }
+
+/* ---------- 天氣 ---------- */
+html body .wx { background: linear-gradient(160deg, #eef3fa, var(--card) 65%); }
+html body .wx-day .dot.busan { background: var(--busan-ink); } html body .wx-day .dot.fukuoka { background: var(--fukuoka-ink); }
+
+/* ---------- 進度條、統計、表格 ---------- */
+html body .progress { background: rgb(31 42 68 / .07); border: 0; height: 6px; }
+html body .progress > div { background: linear-gradient(90deg, var(--gold-soft), var(--gold)); }
+html body .progress > div::after { display: none; }
+html body .stat .v, html body .person-net { font: 600 22px/1.3 var(--serif); letter-spacing: .02em; }
+html body .stat .k { color: var(--muted); letter-spacing: .06em; }
+html body table { border: 1px solid var(--line); box-shadow: var(--shadow); }
+html body th { background: var(--champagne); font-weight: 600; letter-spacing: .06em; }
+html body .amt, html body .time { font-weight: 600; }
+
+/* ---------- 頁內切換、資訊頁 ---------- */
+html body .subnav { background: rgb(31 42 68 / .05); border: 0; }
+html body .subnav button { background: transparent; color: var(--muted); border: 0; }
+html body .subnav button.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(31 42 68 / .08), 0 4px 10px -6px rgb(31 42 68 / .2); }
+html body #infoPages button { background: transparent; border: 0; color: var(--muted); }
+html body #infoPages button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(31 42 68 / .08), 0 4px 10px -6px rgb(31 42 68 / .2); }
+html body .album, html body .album-back { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+html body .album .al-cover b { background: var(--champagne); color: var(--gold); border: 0; }
+html body #infoFilter button { background: transparent; color: var(--muted); border: 1px solid var(--line-2); }
+html body #infoFilter button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+html body .pchip.must-chip { background: var(--gold-soft); color: #6b5226; }
+html body .bar { border: 0; height: 6px; background: linear-gradient(90deg, var(--gold-soft), var(--gold)); }
+html body button.wx-day.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+html body .geo-bar { background: var(--card); border: 1px solid var(--line); }
+html body .geo-bar button { background: var(--ink); color: var(--card); border-color: var(--ink); }
+html body #shareSettle { background: var(--ink); color: var(--card); border-color: var(--ink); }
+
+html body .item.pi.info { border-left-color: var(--busan-ink); }
+html body .item.pi.info.must { border-left-color: var(--gold); background: linear-gradient(90deg, rgb(243 234 215 / .55), var(--card) 45%); }
+
+html body :is(button[type=submit], form button:not([type]), #shareSettle, .geo-bar button, .chip.on, #infoFilter button.on, .toast, .day-badge) .ic { stroke: currentColor; }
+
+/* ---------- 其他 ---------- */
+html body .toast { background: var(--ink); color: var(--card); border-radius: 99px; box-shadow: var(--shadow-lg); }
+html body .toast button { background: var(--gold-soft); color: var(--ink); border: 0; }
+html body .near-card { background: linear-gradient(160deg, var(--champagne), var(--card)); border: 1px solid var(--gold-soft); box-shadow: var(--shadow); }
+html body .empty svg { width: 56px; height: 56px; opacity: .28; filter: grayscale(1); animation: none; }
+html body .empty { letter-spacing: .04em; }
+html body .album { border: 1px solid var(--line); box-shadow: var(--shadow); }
+html body .photo-top { background: var(--card); border: 1px dashed var(--gold); box-shadow: none; color: var(--ink); }
+html body .jump .chip .ic, html body .jump a .ic { color: var(--gold); }
+html body .foot { font-family: var(--sans); letter-spacing: .08em; }
 
 /* ================= 開場動畫（2026-12 重新設計：夜空、金線、郵戳） ================= */
 #splash {
