@@ -431,37 +431,77 @@ function planItem(p, cls = '') {
       ${planBtns}
     </div>`;
   }
-  // 其他類型共用同一個版型：左邊時間、右邊 標題 → 標籤 → 地點 → 備註
+  // 一般卡片：最上面一行是時間（開始、結束、多久），下面是名稱、地點、備註
   const chip = (html, c = '') => html ? `<span class="pchip ${c}">${html}</span>` : '';
   const cityChip = c => CITY[c] ? chip(`<i class="dot ${c}"></i>${CITY[c].name}`, 'city-chip') : '';
   const links = pl => pl ? `<div class="pplace">${ic('pin')}<span>${esc(/^https?:\/\//i.test(pl) ? urlHost(pl) : pl)}</span></div>` : '';
-  const card = (k, when, sub, ttl, chips, place, note, extra = '') => `<div class="item pi ${k} ${extra} ${cls}" data-id="${p.id}">
-      <div class="when"><b>${when}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+  const go = `<span class="pgo" aria-hidden="true">${ic('arrow')}</span>`;
+  const card = (k, time, ttl, chips, place, note, extra = '') => `<div class="item pi ${k} ${extra} ${cls}" data-id="${p.id}">
       <div class="pbody">
+        <div class="ptime">${time}</div>
         <div class="ptitle">${ttl}</div>
         ${chips.some(Boolean) ? `<div class="pmeta">${chips.join('')}</div>` : ''}
         ${links(place)}
         ${note ? `<div class="pnote">${linkify(note)}</div>` : ''}
       </div>
-      <span class="pgo" aria-hidden="true">${ic('arrow')}</span>
-      ${planBtns}
+      ${go}${planBtns}
+    </div>`;
+  // 交通、續住：細細一行，不搶主要行程的位置
+  const slim = (k, icon, ttl, sub, extra = '') => `<div class="item pi ${k} slim ${extra} ${cls}" data-id="${p.id}">
+      <div class="pbody"><span class="sl-ic">${ic(icon)}</span><div class="sl-main"><div class="ptitle">${ttl}</div><div class="sl-sub">${sub}</div></div></div>
+      ${go}${planBtns}
     </div>`;
   if (kind === 'transit') {
-    const [mName, mIc] = MODE[p.mode] || MODE.train;
-    return card('transit', esc(p.start), esc(p.end || ''), esc(routeText(p) || mName),
-      [chip(`${ic(mIc)}${mName}${p.code ? ' · ' + esc(p.code) : ''}`, 'mode')], '', p.note);
+    const [mName, mIc] = MODE[p.mode] || MODE.train, d = durText(p.start, p.end);
+    return slim('transit', mIc, esc(routeText(p) || mName),
+      `<b>${esc(p.start)}${p.end ? ' – ' + esc(p.end) : ''}</b>・${mName}${p.code ? ' ' + esc(p.code) : ''}${d ? '・' + d : ''}`);
   }
   if (kind === 'stay' && p.cont) {
     const last = p.date === p.out;
-    return card('stay', last ? esc(p.end || '退房') : '續住', last ? '退房' : '', esc(p.title),
-      [cityChip(p.city), chip(last ? '今天退房' : `續住第 ${dayDiff(p.date, p.out) * -1} 晚`, 'soft')], p.place, '', 'cont');
+    return slim('stay', 'bed', esc(p.title),
+      last ? `<b>今天退房${p.end ? ' ' + esc(p.end) : ''}</b>` : `今晚也住這裡・續住第 ${dayDiff(p.date, p.out) * -1} 晚`, 'cont');
   }
   if (kind === 'stay') {
     const nights = p.out ? dayDiff(p.out, p.date) : 0;
     const outTxt = p.out ? `住 ${nights} 晚・${fmtDate(p.out).replace(/（.）/, '')} 退房${p.end ? ' ' + esc(p.end) : ''}` : (p.end ? `退房 ${esc(p.end)}` : '');
-    return card('stay', esc(p.start), '入住', linkify(p.title), [cityChip(p.city), chip(outTxt, 'soft')], p.place, p.note);
+    return card('stay', `<b>${esc(p.start)}</b><span>入住</span>`, linkify(p.title), [cityChip(p.city), chip(outTxt, 'soft')], p.place, p.note);
   }
-  return card('spot', esc(p.start), esc(p.end || ''), linkify(p.title), [cityChip(p.city)], p.place, p.note);
+  const d = durText(p.start, p.end);
+  return card('spot', `<b>${esc(p.start)}</b>${p.end ? `<span>– ${esc(p.end)}</span>` : ''}${d ? `<em>${d}</em>` : ''}`,
+    linkify(p.title), [cityChip(p.city)], p.place, p.note);
+}
+
+// 多久：1 小時 30 分
+function durText(a, b) {
+  if (!a || !b || b <= a) return '';
+  const m = toMin(b) - toMin(a), h = Math.floor(m / 60), r = m % 60;
+  return [h && `${h} 小時`, r && `${r} 分`].filter(Boolean).join(' ');
+}
+const gapText = m => [Math.floor(m / 60) && `${Math.floor(m / 60)} 小時`, m % 60 && `${m % 60} 分`].filter(Boolean).join(' ');
+
+// 一天的行程照時間排：上午／中午／下午／晚上分段，兩站中間標出空檔或時間重疊，今天會插一條「現在」
+function dayFlow(items, d, clsOf) {
+  const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const period = m => m < 11 * 60 ? '上午' : m < 14 * 60 ? '中午' : m < 18 * 60 ? '下午' : '晚上';
+  let out = '', lastPer = '', prevEnd = null, nowDone = d !== todayStr(now);
+  const nowLine = () => `<div class="pnow"><span>現在 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}</span></div>`;
+  items.forEach((p, i) => {
+    const cls = clsOf(p, i);
+    if (p.cont) { out += planItem(p, cls); return; }
+    const s = toMin(p.start), k = kindOf(p);
+    if (prevEnd != null) {
+      if (s < prevEnd) out += `<div class="pgap warn">${ic('clock')}和上一站重疊 ${gapText(prevEnd - s)}</div>`;
+      else if (s - prevEnd >= 30) out += `<div class="pgap">空檔 ${gapText(s - prevEnd)}</div>`;
+    }
+    if (!nowDone && s > nowMin) { out += nowLine(); nowDone = true; }
+    const per = period(s);
+    if (per !== lastPer) { out += `<div class="pperiod">${per}</div>`; lastPer = per; }
+    out += planItem(p, cls);
+    const e = p.end && p.end > p.start && k !== 'stay' ? toMin(p.end) : s;
+    prevEnd = Math.max(prevEnd ?? 0, e);
+  });
+  if (!nowDone && items.some(p => !p.cont)) out += nowLine();
+  return out;
 }
 
 function renderPlan() {
@@ -518,7 +558,7 @@ function renderPlan() {
         </div>
         ${one ? `<div class="dc-nav"><button type="button" class="icon prev" data-day="${prevD || ''}" ${prevD ? '' : 'disabled'} title="前一天">${ic('arrow')}</button><button type="button" class="icon" data-day="${nextD || ''}" ${nextD ? '' : 'disabled'} title="下一天">${ic('arrow')}</button></div>` : ''}
       </div>
-      ${items.length ? `<div class="timeline${cities.length > 1 ? ' multi' : ''}">${items.map(p => planItem(p, planner && on && !isPublic(p) && d > today ? 'secret' : '')).join('')}</div>` : ''}
+      ${items.length ? `<div class="timeline${cities.length > 1 ? ' multi' : ''}">${dayFlow(items, d, p => planner && on && !isPublic(p) && d > today ? 'secret' : '')}</div>` : ''}
       ${hidden ? lockedCard(d, hidden) : ''}
       ${one && nextD ? `<button type="button" class="day-next" data-day="${nextD}">下一天・D${dayNo(nextD)} ${fmtDate(nextD)} ${ic('arrow')}</button>` : ''}`;
   }).join('') || (all.length ? empty('這個分類還沒有東西', 'compass') : empty('還沒有行程～<br>從上面加入第一站吧！', 'torii'));
@@ -625,8 +665,7 @@ function renderLive() {
   $('#bookingToday').innerHTML = bk.length ? `<h3>今日訂位</h3>${bk.map(bookingItem).join('')}` : '';
 
   $('#todayList').innerHTML = todays.length
-    ? `<div class="timeline">${todays.map((p, i) =>
-        planItem(p, p === current ? 'now' : endOf(p, i) <= nowMin ? 'past' : '')).join('')}</div>`
+    ? `<div class="timeline">${dayFlow(todays, today, (p, i) => p === current ? 'now' : endOf(p, i) <= nowMin ? 'past' : '')}</div>`
     : empty('今天沒有排行程，自由活動～', 'umbrella');
 }
 setInterval(() => { if ($('#tab-live').classList.contains('active') && !document.hidden) renderLive(); }, 30000);
@@ -2130,40 +2169,36 @@ render = function () { _render(); renderChrome(); };
 // 首頁最上面的封面：出發前是倒數，旅程中是今天第幾天，結束後是回顧
 function renderCover(now = new Date()) {
   const t = trip(), today = todayStr(now), box = $('#todayCover'); if (!box) return;
-  const dt = new Date(today + 'T00:00'), time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const dateTxt = `${dt.getMonth() + 1}.${pad(dt.getDate())}`, week = `星期${WEEK[dt.getDay()]}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (document.body.dataset.tab === 'live') $('#pageTitle').textContent = greeting(now.getHours());
   let html;
   if (t.start && today < t.start) {
-    const d = dayDiff(t.start, today), left = t.prep.filter(p => !p.done).length;
-    html = `<div class="cover pre">
-      <div class="cv-k">DEPARTURE<i>·</i>${fmtDate(t.start)} 出發</div>
-      <div class="cv-big"><span class="cv-pre">還有</span><b>${d}</b><span>天</span></div>
-      <div class="cv-sub">${t.prep.length ? (left ? `準備清單還剩 ${left} 項` : '準備清單全部完成') : '還沒有準備清單'}<button type="button" class="link" data-go="prep">打開清單</button></div>
-      <div class="cv-time">${time}</div>
+    const d = dayDiff(t.start, today), left = t.prep.filter(p => !p.done).length, all = t.prep.length;
+    const pct = all ? Math.round((all - left) / all * 100) : 0;
+    html = `<div class="cover ds pre">
+      <div class="ds-top"><span class="ds-k">還有 <b>${d}</b> 天出發</span><span class="ds-r">${fmtDate(t.start)}</span></div>
+      ${all ? `<button type="button" class="ds-prep" data-go="prep"><span>${left ? `準備清單還剩 ${left} 項` : '準備清單全部完成'}</span><i class="ds-pbar"><i style="width:${pct}%"></i></i>${ic('arrow')}</button>` : ''}
     </div>`;
   } else if (t.start && t.end && today <= t.end) {
     const n = dayDiff(today, t.start) + 1, total = dayDiff(t.end, t.start) + 1;
-    let city = ''; try { city = citiesOn(today).map(c => CITY[c].name).join(' → '); } catch {}
-    const dots = Array.from({ length: Math.min(total, 21) }, (_, i) => `<i class="${i + 1 < n ? 'past' : i + 1 === n ? 'now' : ''}"></i>`).join('');
-    html = `<div class="cover on">
-      <div class="cv-k">DAY ${n} / ${total}${city ? `<i>·</i>${city}` : ''}</div>
-      <div class="cv-big"><b>${dateTxt}</b><span>${week}</span></div>
-      <div class="cv-dots">${dots}</div>
-      <div class="cv-time">${time}</div>
+    let cities = []; try { cities = citiesOn(today); } catch {}
+    const segs = Array.from({ length: Math.min(total, 21) }, (_, i) => {
+      let c = ''; try { c = citiesOn(addDays(t.start, i)).slice(-1)[0] || ''; } catch {}
+      return `<i class="${c} ${i + 1 < n ? 'past' : i + 1 === n ? 'now' : ''}"></i>`;
+    }).join('');
+    html = `<div class="cover ds on">
+      <div class="ds-top"><span class="ds-k">DAY <b>${n}</b> / ${total}</span>
+        <span class="ds-city">${cities.map(c => `<span class="stamp ${c}">${CITY[c].name}</span>`).join('')}</span>
+        <span class="ds-r">${fmtDate(today)}・${time}</span></div>
+      <div class="ds-bar">${segs}</div>
     </div>`;
   } else if (t.end && today > t.end) {
-    html = `<div class="cover done">
-      <div class="cv-k">JOURNEY COMPLETE<i>·</i>旅程結束</div>
-      <div class="cv-big"><b>${dayDiff(t.end, t.start) + 1}</b><span>天的回憶</span></div>
-      <div class="cv-sub">花了 ${money(computeSettle().expense - computeSettle().income)}<button type="button" class="link" data-go="settle">看花費統計</button></div>
-      <div class="cv-time">${time}</div>
+    html = `<div class="cover ds done">
+      <div class="ds-top"><span class="ds-k">${dayDiff(t.end, t.start) + 1} 天的回憶</span><span class="ds-r">旅程結束</span></div>
+      <button type="button" class="ds-prep" data-go="settle"><span>一共花了 ${money(computeSettle().expense - computeSettle().income)}</span>${ic('arrow')}</button>
     </div>`;
   } else {
-    html = `<div class="cover">
-      <div class="cv-k">TODAY</div>
-      <div class="cv-big"><b>${dateTxt}</b><span>${week}</span></div>
-      <div class="cv-time">${time}</div>
-    </div>`;
+    html = `<div class="cover ds"><div class="ds-top"><span class="ds-k">${fmtDate(today)}</span><span class="ds-r">${time}</span></div></div>`;
   }
   box.innerHTML = html;
 }
@@ -2235,8 +2270,12 @@ $('#quickBar').addEventListener('click', e => {
 
 // ===== 2026-12 第三版：標題列、行程詳情、拖曳關閉（只管畫面，不動資料） =====
 const PAGE_TITLE = { live: '今天', prep: '準備清單', plan: '行程', info: '旅遊資訊', money: '記帳', settle: '花費統計', settings: '更多' };
+function greeting(h = new Date().getHours()) {
+  return h < 5 ? '晚安' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '午後好' : '晚安';
+}
 function setPageTitle(tab = document.body.dataset.tab) {
-  $('#pageTitle').textContent = $('#abMini').textContent = PAGE_TITLE[tab] || '';
+  $('#pageTitle').textContent = tab === 'live' ? greeting() : PAGE_TITLE[tab] || '';
+  $('#abMini').textContent = PAGE_TITLE[tab] || '';
 }
 setPageTitle();
 // 往下捲時，大標題收成上方一行小字
@@ -2417,3 +2456,11 @@ checkUpdate(true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(true); });
 window.addEventListener('online', () => checkUpdate(true));
 setInterval(() => { if (!document.hidden) checkUpdate(false); }, 60000);
+
+// 第一次打開（開場動畫結束後）也讓首頁卡片一張張浮上來
+(function firstEnter() {
+  const go = () => { const s = $('.tab.active'); if (!s) return; s.classList.add('entering'); setTimeout(() => s.classList.remove('entering'), 1400); };
+  if (!$('#splash')) return go();
+  const mo = new MutationObserver(() => { if (!$('#splash')) { mo.disconnect(); go(); } });
+  mo.observe(document.body, { childList: true });
+})();
