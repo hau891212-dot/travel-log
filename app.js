@@ -154,8 +154,8 @@ $('#tabs').addEventListener('click', e => {
   void sec.offsetWidth;
   sec.classList.add('entering');
   setTimeout(() => sec.classList.remove('entering'), 1000);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  flyBanner(b.lastChild.textContent.trim());
+  window.scrollTo({ top: 0 });
+  setPageTitle(b.dataset.tab);
   navigator.vibrate?.(8);
 });
 const goTab = name => $(`#tabs [data-tab=${name}]`).click();
@@ -341,7 +341,7 @@ function planClick(e) {
   } else if (e.target.matches('.edit')) {
     if (!$('#tab-plan').classList.contains('active')) goTab('plan');
     editPlan(id);
-  }
+  } else if (!e.target.closest('button')) openDetail(id);
 }
 $('#planList').addEventListener('click', planClick);
 $('#todayList').addEventListener('click', planClick);
@@ -434,7 +434,7 @@ function planItem(p, cls = '') {
   // 其他類型共用同一個版型：左邊時間、右邊 標題 → 標籤 → 地點 → 備註
   const chip = (html, c = '') => html ? `<span class="pchip ${c}">${html}</span>` : '';
   const cityChip = c => CITY[c] ? chip(`<i class="dot ${c}"></i>${CITY[c].name}`, 'city-chip') : '';
-  const links = pl => pl ? `<div class="plinks">${mapLink(pl)}${naverLink(p)}</div>` : '';
+  const links = pl => pl ? `<div class="pplace">${ic('pin')}<span>${esc(/^https?:\/\//i.test(pl) ? urlHost(pl) : pl)}</span></div>` : '';
   const card = (k, when, sub, ttl, chips, place, note, extra = '') => `<div class="item pi ${k} ${extra} ${cls}" data-id="${p.id}">
       <div class="when"><b>${when}</b>${sub ? `<small>${sub}</small>` : ''}</div>
       <div class="pbody">
@@ -443,6 +443,7 @@ function planItem(p, cls = '') {
         ${links(place)}
         ${note ? `<div class="pnote">${linkify(note)}</div>` : ''}
       </div>
+      <span class="pgo" aria-hidden="true">${ic('arrow')}</span>
       ${planBtns}
     </div>`;
   if (kind === 'transit') {
@@ -566,6 +567,28 @@ function pass({ label, title, sub = '', extra = '', city = '', stubTop, stubMid,
   </div>`;
 }
 
+function upCard(p, mode, extra = '') {
+  const k = kindOf(p), [mName] = MODE[p.mode] || MODE.train;
+  const label = mode === 'now'
+    ? `<span class="live-dot"></span>${isMove(p) ? '移動中' : k === 'stay' ? '入住中' : '正在進行'}`
+    : `${ic(kindIcon(p))}${k === 'flight' ? '下一班飛機' : isMove(p) ? '下一段交通' : k === 'stay' ? '入住' : '下一站'}`;
+  const when = `${p.date === todayStr() ? '今天' : fmtDate(p.date)} ${esc(p.start)}${p.end ? ' – ' + esc(p.end) : ''}`;
+  const sub = k === 'flight' ? [p.code, routeText(p)].filter(Boolean).map(esc).join('・') : k === 'transit' ? [mName, p.code].filter(Boolean).map(esc).join('・') : '';
+  const place = p.place && !/^https?:\/\//i.test(p.place) ? p.place : '';
+  const nav = p.place ? (/^https?:\/\//i.test(p.place) ? p.place : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.place)}`) : '';
+  return `<div class="up ${mode} ${k} ${p.city || ''}" data-id="${p.id}">
+    <div class="up-k">${label}${CITY[p.city] && p.city !== 'move' ? `<span class="up-city"><i class="dot ${p.city}"></i>${CITY[p.city].name}</span>` : ''}</div>
+    <div class="up-title">${esc(planTitle(p))}</div>
+    <div class="up-when">${when}${sub ? `<span>${sub}</span>` : ''}</div>
+    ${place ? `<div class="up-place">${ic('pin')}<span>${esc(place)}</span></div>` : ''}
+    ${extra}
+    <div class="up-btns">
+      ${nav ? `<a class="btn primary" href="${esc(nav)}" target="_blank" rel="noopener">${ic('compass')}地圖</a>` : ''}
+      ${naverLink(p) ? `<a class="btn naver" data-q="${esc(p.place)}" href="https://map.naver.com/p/search/${encodeURIComponent(p.place)}" target="_blank" rel="noopener">Naver 地圖</a>` : ''}
+      <button type="button" class="btn soft" data-detail="${p.id}">詳細</button>
+    </div>
+  </div>`;
+}
 function stubOf(p) {
   if (kindOf(p) === 'flight') return { stubTop: ic('plane'), stubMid: '航班' };
   if (kindOf(p) === 'transit') { const [n, i] = MODE[p.mode] || MODE.train; return { stubTop: ic(i), stubMid: n }; }
@@ -583,29 +606,17 @@ function renderLive() {
   if (current) {
     const total = Math.max(1, endOf(current, todays.indexOf(current)) - toMin(current.start));
     const pct = Math.min(100, (nowMin - toMin(current.start)) / total * 100);
-    html += pass({
-      cls: 'now ' + kindOf(current), city: current.city,
-      label: `<span class="live-dot"></span>NOW · ${isMove(current) ? '移動中' : kindOf(current) === 'stay' ? '入住中' : '正在進行'}`, title: esc(planTitle(current)),
-      sub: `${esc(current.start)}${current.end ? '–' + esc(current.end) : ''}　${current.code ? esc(current.code) + ' ' : ''}${mapLink(current.place)}${naverLink(current)}`,
-      extra: `${current.note ? `<div>${linkify(current.note)}</div>` : ''}<div class="progress"><div style="width:${pct}%"></div></div>`,
-      ...stubOf(current), stubBot: esc(current.start),
-    });
+    html += upCard(current, 'now', `<div class="up-prog"><i style="width:${pct}%"></i></div>`);
   }
   if (next && isLocked(next)) {
-    html += pass({
-      cls: 'mystery', label: 'NEXT · 神秘行程', title: '還不能說的驚喜',
-      sub: `${fmtDate(next.date)} 00:00 解鎖`,
-      extra: `<div class="countdown">${ic('hourglass')} 還有 ${unlockIn(next.date)}</div>`,
-      stubTop: ic('gift'), stubMid: '驚喜', stubBot: ic('lock'),
-    });
+    html += `<div class="up mystery">
+      <div class="up-k">${ic('gift')}<span>下一站・神秘行程</span></div>
+      <div class="up-title">還不能說的驚喜</div>
+      <div class="up-when">${fmtDate(next.date)} 00:00 解鎖</div>
+      <div class="up-pill">${ic('hourglass')}還有 ${unlockIn(next.date)}</div>
+    </div>`;
   } else if (next) {
-    html += pass({
-      city: next.city, cls: kindOf(next),
-      label: `NEXT · ${kindOf(next) === 'flight' ? '下一班飛機' : isMove(next) ? '下一段交通' : kindOf(next) === 'stay' ? '入住' : '下一站'}`, title: esc(planTitle(next)),
-      sub: `${fmtDate(next.date)} ${esc(next.start)}　${next.code ? esc(next.code) + ' ' : ''}${mapLink(next.place)}${naverLink(next)}`,
-      extra: `<div class="countdown">${ic('hourglass')} ${countdown(next, now)}</div>`,
-      ...stubOf(next), stubBot: esc(next.start),
-    });
+    html += upCard(next, 'next', `<div class="up-pill">${ic('hourglass')}${countdown(next, now)}</div>`);
   }
   $('#liveBox').innerHTML = html || empty('目前沒有進行中或即將到來的行程<br>去「行程」排一下吧！', 'camera');
 
@@ -648,6 +659,7 @@ function setMoneyEditing(on) {
   $('#moneyFormTitle').textContent = on ? '編輯紀錄' : '記一筆';
   $('#moneySubmit').textContent = on ? '更新' : '儲存';
   $('#moneyReset').textContent = on ? '取消編輯' : '清除';
+  $('#moneyDel').hidden = !on;
   $('#moneyForm').classList.toggle('editing', on);
 }
 // 完整重設（清除 / 取消編輯 / 換旅程）
@@ -685,6 +697,7 @@ $('#moneyForm').addEventListener('submit', e => {
 $('#moneyList').addEventListener('click', e => {
   const id = e.target.closest('[data-id]')?.dataset.id; if (!id) return;
   const t = trip(), r = t.money.find(x => x.id === id);
+  if (!e.target.closest('button')) return e.target.closest('[data-id]').querySelector('.edit').click();
   if (e.target.matches('.del')) {
     removeWithUndo('money', id, r.title);
   } else if (e.target.matches('.edit')) {
@@ -716,13 +729,14 @@ function renderMoney() {
   $('#moneyList').innerHTML = Object.keys(byDay).sort().reverse().map(d => {
     const day = byDay[d];
     const sub = day.reduce((s, r) => s + (r.type === 'income' ? 0 : toBase(r)), 0);
-    return `<div class="money-day"><span>${fmtDate(d)}</span><span class="muted">支出 ${money(sub)}</span></div>` +
+    return `<div class="money-day"><span>${d === todayStr() ? '今天・' : ''}${fmtDate(d)}</span><span>${money(sub)}</span></div>` +
       day.map(r => {
         const cur = r.cur || base();
-        return `<div class="item" data-id="${r.id}">
+        return `<div class="item mrow" data-id="${r.id}">
+          <span class="m-ic">${catIc(r.cat)}</span>
           <div class="main">
-            <div class="title">${catIc(r.cat)} ${esc(r.title)}</div>
-            <div class="sub"><span class="tag soft">${esc(r.cat)}</span>${r.type === 'income' ? '<span class="tag">收入 / 退款</span>' : ''}${r.pay ? `<span class="tag soft">${esc(r.pay)}</span>` : ''}</div>
+            <div class="title">${esc(r.title)}</div>
+            <div class="sub">${[esc(r.cat), r.type === 'income' ? '收入 / 退款' : '', esc(r.pay || '')].filter(Boolean).join('・')}</div>
           </div>
           <div class="amt ${r.type}">${r.type === 'income' ? '+' : ''}${fmtCur(r.amount, cur)}
             ${cur !== base() ? `<small>≈ ${money(toBase(r))}</small>` : ''}</div>
@@ -2182,7 +2196,7 @@ function renderMoneySummary() {
 }
 
 // 底部面板：新增行程、分享資訊、記一筆、匯率換算都從下方滑上來
-const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet'];
+const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet', '#detailSheet'];
 SHEETS.forEach(sel => document.body.append($(sel))); // 移到最外層，才不會被頁面內容蓋住
 function syncSheets() {
   const open = SHEETS.some(s => !$(s).classList.contains('collapsed'));
@@ -2199,6 +2213,7 @@ function closeSheets() {
   if (!$('#planForm').classList.contains('collapsed')) { if ($('#planForm').classList.contains('editing')) resetPlanForm(); openPlanForm(false); }
   if (!$('#infoForm').classList.contains('collapsed')) { if (!$('#infoCancel').hidden) resetInfoForm(); openInfoForm(false); }
   if (!$('#moneyForm').classList.contains('collapsed')) { if ($('#moneyForm').classList.contains('editing')) resetMoneyForm(); openMoneyForm(false); }
+  $('#detailSheet').classList.add('collapsed');
   openConv(false);
 }
 $('#sheetBack').addEventListener('click', closeSheets);
@@ -2218,6 +2233,115 @@ $('#quickBar').addEventListener('click', e => {
   if (q === 'sos') { goTab('settings'); setTimeout(() => scrollToEl(document.getElementById('sec-sos')), 400); }
 });
 
+// ===== 2026-12 第三版：標題列、行程詳情、拖曳關閉（只管畫面，不動資料） =====
+const PAGE_TITLE = { live: '今天', prep: '準備清單', plan: '行程', info: '旅遊資訊', money: '記帳', settle: '花費統計', settings: '更多' };
+function setPageTitle(tab = document.body.dataset.tab) {
+  $('#pageTitle').textContent = $('#abMini').textContent = PAGE_TITLE[tab] || '';
+}
+setPageTitle();
+// 往下捲時，大標題收成上方一行小字
+let scrolledOn = false;
+const onScroll = () => { const on = scrollY > 36; if (on !== scrolledOn) { scrolledOn = on; document.body.classList.toggle('scrolled', on); } };
+addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+// 行程詳情：點卡片從下方滑上來，地圖按鈕、備註、編輯刪除都在這裡
+let detailId = '';
+const KIND_NAME = { spot: '景點', flight: '航班', transit: '交通', stay: '住宿' };
+function detailHtml(p) {
+  const k = kindOf(p), planner = isPlanner(), [mName, mIc] = MODE[p.mode] || MODE.train;
+  const url = /^https?:\/\//i.test(p.place || '');
+  const gmap = p.place ? (url ? p.place : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.place)}`) : '';
+  const row = (icon, label, html) => html ? `<div class="dt-row">${ic(icon)}<div><small>${label}</small><div>${html}</div></div></div>` : '';
+  let main = '';
+  if (k === 'flight' || k === 'transit') {
+    main = `<div class="dt-route">
+      <div><small>${k === 'flight' ? '起飛' : '出發'}</small><b>${esc(p.start)}</b><span>${esc(p.from || '—')}</span></div>
+      <div class="dt-path">${ic(k === 'flight' ? 'plane' : mIc)}</div>
+      <div class="r"><small>抵達</small><b>${esc(p.end || '—')}</b><span>${esc(p.to || '—')}</span></div>
+    </div>`;
+  }
+  const nights = k === 'stay' && p.out ? dayDiff(p.out, p.date) : 0;
+  const when = k === 'stay'
+    ? `${fmtDate(p.date)} ${esc(p.start || '')} 入住${p.out ? `<br>${fmtDate(p.out)} ${esc(p.end || '')} 退房・住 ${nights} 晚` : ''}`
+    : `${fmtDate(p.date)} ${esc(p.start)}${p.end && k === 'spot' ? ' – ' + esc(p.end) : ''}`;
+  return `
+    <div class="dt-top">
+      <span class="dt-ic ${k}">${ic(kindIcon(p))}</span>
+      <div class="dt-tags">${KIND_NAME[k] || '行程'}${k === 'transit' ? '・' + mName : ''}${CITY[p.city] ? `<span class="dt-city ${p.city}">${CITY[p.city].name}</span>` : ''}${surpriseOn() && planner && !isPublic(p) ? `<span class="dt-secret">${ic('lock')}旅伴當天才看得到</span>` : ''}</div>
+    </div>
+    <h2 class="dt-title">${linkify(planTitle(p))}</h2>
+    ${main}
+    ${row('clock', k === 'stay' ? '入住 / 退房' : '時間', when)}
+    ${row(url ? 'link' : 'pin', '地點', p.place ? esc(url ? urlHost(p.place) : p.place) : '')}
+    ${gmap ? `<div class="dt-btns">
+      <a class="btn primary" href="${esc(gmap)}" target="_blank" rel="noopener">${ic('compass')}${url ? '打開連結' : 'Google 地圖'}</a>
+      ${naverLink(p) ? `<a class="btn naver" data-q="${esc(p.place)}" href="https://map.naver.com/p/search/${encodeURIComponent(p.place)}" target="_blank" rel="noopener">Naver 地圖</a>` : ''}
+    </div>` : ''}
+    ${p.code && k !== 'flight' && k !== 'transit' ? row('ticket', '代號', esc(p.code)) : ''}
+    ${p.code && (k === 'flight' || k === 'transit') ? `<button type="button" class="dt-code" data-code="${esc(p.code)}">${ic('copy')}<span>${k === 'flight' ? '航班' : '班次'} ${esc(p.code)}</span><small>點一下複製</small></button>` : ''}
+    ${p.note ? `<div class="dt-note"><small>備註</small><div>${linkify(p.note)}</div></div>` : ''}
+    ${planner ? `<div class="dt-edit">
+      <button type="button" class="ghost" data-dt="edit">${ic('pencil')}編輯</button>
+      <button type="button" class="ghost danger-t" data-dt="del">${ic('x')}刪除</button>
+    </div>` : ''}`;
+}
+function openDetail(id) {
+  const p = trip().plan.find(x => x.id === id);
+  if (!p || isLocked(p)) return;
+  detailId = id;
+  $('#detailKind').textContent = KIND_NAME[kindOf(p)] ? KIND_NAME[kindOf(p)] + '詳情' : '行程詳情';
+  $('#detailBody').innerHTML = detailHtml(p);
+  $('#detailSheet').scrollTop = 0;
+  $('#detailSheet').classList.remove('collapsed'); syncSheets();
+}
+function closeDetail() { $('#detailSheet').classList.add('collapsed'); syncSheets(); }
+$('#detailSheet').addEventListener('click', e => {
+  const code = e.target.closest('[data-code]')?.dataset.code;
+  if (code) return copyText(code, `已複製 ${esc(code)}`);
+  const act = e.target.closest('[data-dt]')?.dataset.dt; if (!act) return;
+  const p = trip().plan.find(x => x.id === detailId); if (!p) return closeDetail();
+  closeDetail();
+  if (act === 'edit') { if (!$('#tab-plan').classList.contains('active')) goTab('plan'); setTimeout(() => editPlan(p.id), 60); }
+  if (act === 'del') removeWithUndo('plan', p.id, planTitle(p));
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-detail]'); if (b) return openDetail(b.dataset.detail);
+  const up = e.target.closest('#liveBox .up[data-id]');
+  if (up && !e.target.closest('a, button')) openDetail(up.dataset.id);
+});
+// 卡片上的網址小膠囊在卡片裡不另外打開，避免誤觸；詳情裡才可以點
+document.addEventListener('click', e => {
+  if (e.target.closest('#planList .pi a, #todayList .pi a')) e.preventDefault();
+}, true);
+
+// 記帳：編輯時直接刪除
+$('#moneyDel').addEventListener('click', () => {
+  const id = $('#moneyForm').elements.id.value, r = trip().money.find(x => x.id === id); if (!r) return;
+  resetMoneyForm(); openMoneyForm(false);
+  removeWithUndo('money', id, r.title);
+});
+
+// 面板往下拖就關掉（拉把手或標題列）
+function sheetDrag(sh) {
+  let y0 = 0, dy = 0, on = false;
+  const head = sh.querySelector('.sheet-head'); if (!head) return;
+  head.addEventListener('touchstart', e => {
+    if (e.target.closest('button, input, select')) return;
+    on = true; y0 = e.touches[0].clientY; dy = 0; sh.style.transition = 'none';
+  }, { passive: true });
+  head.addEventListener('touchmove', e => {
+    if (!on) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    sh.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  head.addEventListener('touchend', () => {
+    if (!on) return; on = false;
+    sh.style.transition = ''; sh.style.transform = '';
+    if (dy > 90) { if (sh.id === 'detailSheet') closeDetail(); else closeSheets(); }
+  });
+}
+SHEETS.forEach(s => sheetDrag($(s)));
+
 resetForms();
 resetInfoForm();
 openInfoForm(false);
@@ -2227,7 +2351,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261215222334';
+const APP_VERSION = '20261216031914';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

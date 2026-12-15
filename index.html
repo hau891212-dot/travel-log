@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>釜山 × 福岡 旅遊手帳</title>
-<meta name="theme-color" content="#f6f2ea">
+<meta name="theme-color" content="#f5f3ef">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261215222334">
+<link rel="stylesheet" href="style.css?v=20261216031914">
 </head>
 <body>
 <!-- 開場動畫（2026-12 重新設計）：每次載入頁面（滑掉重開）都播，從背景切回來不會重播，點一下可跳過 -->
@@ -179,129 +179,23 @@
   <symbol id="ic-exchange" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="5" fill="var(--yellow)"/><circle cx="15.5" cy="15.5" r="5" fill="var(--sea)"/><path d="M4 18 q0 2.5 3 2.5 M20 6 q0 -2.5 -3 -2.5"/></symbol>
 </svg>
 
-<!-- 背景塗鴉 -->
-<div class="doodles" aria-hidden="true">
-  <svg class="d1"><use href="#i-ramen"/></svg>
-  <svg class="d2"><use href="#i-starfish"/></svg>
-  <svg class="d3"><use href="#i-torii"/></svg>
-  <svg class="d4"><use href="#i-fishcake"/></svg>
-  <svg class="d5"><use href="#i-umbrella"/></svg>
-  <svg class="d6"><use href="#i-camera"/></svg>
-</div>
-
-<header class="hero">
-  <svg class="hero-art" viewBox="0 0 800 220" aria-hidden="true">
-    <rect class="sky" x="0" y="0" width="800" height="220"/>
-    <g stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <!-- 太陽 / 月亮 -->
-      <g class="sun" filter="url(#rough)">
-        <g class="rays" fill="none">
-          <path d="M400 14 v-8 M400 96 v8 M359 55 h-8 M441 55 h8 M371 26 l-6 -6 M429 26 l6 -6 M371 84 l-6 6 M429 84 l6 6"/>
-        </g>
-        <circle cx="400" cy="55" r="26" fill="var(--sun)"/>
-        <path class="face" d="M391 52 v2 M409 52 v2 M393 62 q7 6 14 0" fill="none"/>
-      </g>
-
-      <!-- 雲 -->
-      <g class="cloud c1" filter="url(#rough)"><path d="M70 72 a14 14 0 0 1 20 -16 a20 20 0 0 1 38 2 a13 13 0 0 1 12 14 Z" fill="var(--cloud)"/></g>
-      <g class="cloud c2" filter="url(#rough)"><path d="M560 50 a12 12 0 0 1 18 -13 a17 17 0 0 1 32 2 a11 11 0 0 1 10 11 Z" fill="var(--cloud)"/></g>
-      <g class="cloud c3" filter="url(#rough)"><path d="M250 34 a10 10 0 0 1 15 -10 a14 14 0 0 1 26 2 a9 9 0 0 1 8 8 Z" fill="var(--cloud)"/></g>
-
-      <!-- 海鷗 -->
-      <g class="gull g1" fill="none"><path d="M300 80 q6 -7 12 0 q6 -7 12 0"/></g>
-      <g class="gull g2" fill="none"><path d="M330 98 q5 -6 10 0 q5 -6 10 0"/></g>
-      <g class="gull g3" fill="none"><path d="M500 88 q5 -6 10 0 q5 -6 10 0"/></g>
-
-      <!-- 飛機 -->
-      <g class="plane">
-        <path d="M-60 40 h-60" fill="none" stroke-dasharray="6 8" stroke-width="2.5"/>
-        <g filter="url(#rough)">
-          <path d="M-50 40 q4 -8 40 -6 q14 1 16 6 q-2 5 -16 6 q-36 2 -40 -6 Z" fill="var(--card)"/>
-          <path d="M-30 37 l-8 -16 h8 l14 16 M-30 43 l-8 14 h8 l14 -14 M-48 38 l-6 -12 h6 l8 12" fill="var(--coral)"/>
-          <path d="M-4 37 h4 M-12 37 h4" fill="none"/>
-        </g>
-      </g>
-
-      <!-- 釜山：甘川洞山丘 -->
-      <g filter="url(#rough)">
-        <path d="M-10 172 Q50 92 140 112 Q205 124 240 172 Z" fill="var(--hill)"/>
-        <rect x="36" y="140" width="20" height="16" fill="var(--coral)"/>
-        <rect x="60" y="124" width="18" height="16" fill="var(--yellow)"/>
-        <rect x="82" y="112" width="20" height="18" fill="var(--sea)"/>
-        <rect x="108" y="116" width="18" height="16" fill="var(--mint)"/>
-        <rect x="132" y="124" width="20" height="16" fill="var(--coral)"/>
-        <rect x="66" y="146" width="20" height="16" fill="var(--mint)"/>
-        <rect x="92" y="138" width="20" height="18" fill="var(--yellow)"/>
-        <rect x="118" y="142" width="18" height="16" fill="var(--sea)"/>
-        <rect x="144" y="146" width="20" height="16" fill="var(--yellow)"/>
-        <rect x="170" y="148" width="18" height="16" fill="var(--coral)"/>
-        <path d="M44 146 h4 M68 130 h4 M90 118 h4 M114 122 h4 M140 130 h4 M74 152 h4 M100 144 h4 M150 152 h4" fill="none"/>
-      </g>
-      <!-- 釜山：廣安大橋 -->
-      <g filter="url(#rough)" fill="none">
-        <path d="M196 160 H340"/>
-        <path d="M228 160 V104 M308 160 V104"/>
-        <path d="M196 156 Q214 126 228 106 Q268 158 308 106 Q322 126 340 156"/>
-        <path d="M244 130 V160 M258 141 V160 M278 141 V160 M292 130 V160 M212 138 V160 M324 138 V160" stroke-width="2"/>
-      </g>
-      <g class="lights">
-        <circle cx="228" cy="104" r="3"/><circle cx="308" cy="104" r="3"/>
-        <circle cx="268" cy="150" r="2.5"/>
-      </g>
-
-      <!-- 福岡：屋台 -->
-      <g filter="url(#rough)">
-        <path class="steam" d="M584 108 q-5 -8 0 -16 q5 -8 0 -16 M600 106 q-5 -8 0 -16 q5 -8 0 -16" fill="none"/>
-        <rect x="560" y="136" width="84" height="34" fill="var(--wood)"/>
-        <path d="M552 136 H652 L642 116 H562 Z" fill="var(--red)"/>
-        <path d="M566 136 v14 h12 v-14 M584 136 v14 h12 v-14 M602 136 v14 h12 v-14 M620 136 v14 h12 v-14" fill="var(--card)"/>
-        <circle cx="574" cy="176" r="5" fill="var(--wood)"/><circle cx="630" cy="176" r="5" fill="var(--wood)"/>
-        <path d="M660 116 v6" fill="none"/>
-        <ellipse class="lantern" cx="660" cy="132" rx="9" ry="11" fill="var(--red)"/>
-      </g>
-      <!-- 福岡塔 -->
-      <g filter="url(#rough)">
-        <path d="M712 24 V44" fill="none"/>
-        <path d="M702 172 L707 44 H717 L722 172 Z" fill="var(--glass)"/>
-        <path d="M708 70 h8 M707 90 h10 M706 110 h12 M705 130 h14 M704 150 h16" fill="none" stroke-width="2"/>
-        <rect x="701" y="56" width="22" height="12" rx="3" fill="var(--sea)"/>
-      </g>
-
-      <!-- 海 -->
-      <path class="waves" d="M-100 170 q25 -8 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 V230 H-100 Z" fill="var(--sea)"/>
-      <path class="waves w2" d="M-100 192 q25 -6 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" fill="none" stroke="var(--foam)" stroke-width="2.5"/>
-
-      <!-- 渡輪 -->
-      <g transform="translate(400 156)">
-        <g class="ferry" filter="url(#rough)">
-          <path d="M-14 -22 h8 v10 h-8 Z" fill="var(--coral)"/>
-          <rect x="-24" y="-12" width="40" height="12" fill="var(--card)"/>
-          <path d="M-18 -6 h4 M-8 -6 h4 M2 -6 h4" fill="none"/>
-          <path d="M-40 0 H40 L30 16 H-32 Z" fill="var(--card)"/>
-          <path d="M-36 7 H36" fill="none" stroke="var(--sea-deep)" stroke-width="3"/>
-        </g>
-      </g>
-    </g>
-    <text x="70" y="212" class="hero-label">BUSAN 釜山</text>
-    <text x="600" y="212" class="hero-label">FUKUOKA 福岡</text>
-  </svg>
-
-  <div class="hero-bar">
-    <svg class="hero-seal" viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="30"/><circle class="in" cx="32" cy="32" r="22"/>
-      <path class="rt" d="M20 25 C 29 15, 45 22, 44 40"/><circle class="pt" cx="20" cy="25" r="2.4"/><circle class="pt" cx="44" cy="40" r="2.4"/>
-    </svg>
-    <div class="hero-kicker">TRAVEL JOURNAL</div>
+<header class="appbar" id="appbar">
+  <div class="ab-row">
     <div class="trip-picker">
       <select id="tripSelect" aria-label="選擇旅程"></select>
       <span class="trip-dday" id="tripDday" hidden></span>
     </div>
-    <div class="trip-meta"><span id="tripMeta"></span><button type="button" id="syncBadge" class="sync-badge" hidden></button></div>
+    <div class="ab-mini" id="abMini" aria-hidden="true">今天</div>
+    <button type="button" id="syncBadge" class="sync-badge" hidden></button>
   </div>
 </header>
+<div class="ab-head">
+  <h1 class="ab-title" id="pageTitle">今天</h1>
+  <div class="trip-meta" id="tripMetaRow"><span id="tripMeta"></span></div>
+</div>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="live" class="active"><svg class="ic"><use href="#ic-compass"/></svg>即時</button>
+  <button data-tab="live" class="active"><svg class="ic"><use href="#ic-compass"/></svg>今天</button>
   <button data-tab="prep" class="sub-tab"><svg class="ic"><use href="#ic-suitcase"/></svg>前置</button>
   <button data-tab="plan"><svg class="ic"><use href="#ic-map"/></svg>行程</button>
   <button data-tab="info"><svg class="ic"><use href="#ic-note"/></svg>資訊</button>
@@ -317,15 +211,15 @@
     <div id="todayCover"></div>
     <div id="weatherBox"></div>
     <div class="quick" id="quickBar">
-      <button type="button" data-quick="money"><svg class="ic"><use href="#ic-wallet"/></svg>記一筆</button>
-      <button type="button" data-quick="conv"><svg class="ic"><use href="#ic-exchange"/></svg>匯率換算</button>
-      <button type="button" data-go="prep"><svg class="ic"><use href="#ic-suitcase"/></svg>準備清單<small class="subnav-n" data-n="prep"></small></button>
-      <button type="button" data-quick="sos"><svg class="ic"><use href="#ic-sos"/></svg>緊急聯絡</button>
+      <button type="button" data-quick="money"><span class="q-ic"><svg class="ic"><use href="#ic-wallet"/></svg></span><span class="q-t">記一筆</span></button>
+      <button type="button" data-quick="conv"><span class="q-ic"><svg class="ic"><use href="#ic-exchange"/></svg></span><span class="q-t">匯率換算</span></button>
+      <button type="button" data-go="prep"><span class="q-ic"><svg class="ic"><use href="#ic-suitcase"/></svg><small class="subnav-n" data-n="prep"></small></span><span class="q-t">準備清單</span></button>
+      <button type="button" data-quick="sos"><span class="q-ic"><svg class="ic"><use href="#ic-sos"/></svg></span><span class="q-t">緊急聯絡</span></button>
     </div>
     <div id="liveBox"></div>
     <div id="nearBox"></div>
     <div id="bookingToday"></div>
-    <h3 class="today-h">今日行程</h3>
+    <div class="sec-h today-h"><h3>今日行程</h3><button type="button" class="link" data-go="plan">看全部</button></div>
     <div id="todayList"></div>
   </section>
 
@@ -464,6 +358,7 @@
       <div class="full actions">
         <button id="moneySubmit">儲存</button>
         <button type="button" class="ghost" id="moneyReset">清除</button>
+        <button type="button" class="danger-link" id="moneyDel" hidden>刪除這筆</button>
       </div>
     </form>
     <div class="filter-row">
@@ -611,10 +506,13 @@
     </div>
   </div>
 </div>
-<footer class="foot"><svg class="ic"><use href="#ic-plane"/></svg> 釜山 <svg class="ic"><use href="#ic-swap"/></svg> 福岡 <svg class="ic"><use href="#ic-ferry"/></svg><br>祝旅途愉快！</footer>
 
 <div id="lightbox" hidden><img alt=""></div>
 <div id="sheetBack" class="sheet-back"></div>
+<div id="detailSheet" class="sheet detail collapsed" role="dialog" aria-label="行程詳情">
+  <div class="sheet-head"><span class="form-title" id="detailKind">行程</span><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
+  <div id="detailBody"></div>
+</div>
 <div id="convSheet" class="sheet collapsed" role="dialog" aria-label="匯率換算">
   <div class="sheet-head"><span class="form-title">匯率換算</span><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
   <div class="converter">
@@ -625,6 +523,6 @@
     <div id="convOut" class="conv-out"></div>
   </div>
 </div>
-<script src="app.js?v=20261215222334"></script>
+<script src="app.js?v=20261216031914"></script>
 </body>
 </html>
