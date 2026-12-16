@@ -1281,3 +1281,90 @@ button.ds-prep > .ic { width: 15px; height: 15px; color: var(--muted); }
   --hero-shadow: 0 18px 40px -18px rgb(14 95 92 / .7);
   --flight: linear-gradient(135deg, #0e4a52, #0b3440);
 }
+
+/* =========================== 代購 =========================== */
+body[data-tab=daigou] .tabs [data-tab=money] { color: var(--navy); font-weight: 600; }
+#tab-daigou { padding-bottom: 86px; }
+.quick { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.quick [data-go=daigou] .q-ic { background: var(--fukuoka-soft, #f6e3de); color: var(--fukuoka); }
+.quick .q-ic { position: relative; }
+.quick .q-ic .subnav-n:not(:empty) { position: absolute; top: -6px; right: -8px; }
+.subnav button .subnav-n:not(:empty) { margin-left: 2px; }
+.dg-sum .ms-big { font-size: 30px; }
+#dgRegions { margin-bottom: 10px; }
+#dgRegions button .ic { width: 18px; height: 18px; }
+.dg-views { margin-bottom: 14px; }
+.dg-views[hidden] { display: none; }
+.dg-rh { display: flex; align-items: center; gap: 8px; margin: 22px 4px 4px; font-size: 18px; }
+.dg-rh:first-child { margin-top: 4px; }
+.dg-rh .ic { width: 22px; height: 22px; }
+.dg-rh small { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 500; }
+.dg-store { display: flex; align-items: center; gap: 6px; margin: 14px 4px 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.dg-store .ic { width: 15px; height: 15px; color: var(--navy); --yellow: transparent; --coral: transparent; --mint: transparent; }
+.dg-store small { padding: 0 7px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); font-weight: 600; }
+.dg-store.done .ic { color: var(--good); }
+.item.dg-row { padding-left: 10px; gap: 10px; }
+button.dg-check { flex: none; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 2px var(--line-2); color: transparent; }
+button.dg-check .ic { width: 16px; height: 16px; stroke-width: 2.8; }
+button.dg-check:active { transform: scale(.85); }
+.dg-row.got button.dg-check { background: var(--navy); box-shadow: none; color: #fff; animation: popIn .4s var(--ease); }
+.dg-row.got .title { color: var(--ink-2); }
+.dg-pic { overflow: hidden; }
+.dg-pic img { width: 100%; height: 100%; object-fit: cover; }
+.mrow .title small { font-size: 13px; font-weight: 600; color: var(--navy); }
+.dg-todo { padding: 3px 10px; border-radius: 99px; background: var(--gold-soft); color: var(--gold-ink); font-size: 12px; font-weight: 600; }
+.dg-warn { color: var(--bad); font-size: 13px; }
+.amt small.dg-paid { color: var(--good); font-weight: 600; }
+.dg-rate { margin: 0 4px 12px; }
+.dg-person { padding: 16px; animation: riseIn .5s var(--ease) both; }
+.dgp-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.dgp-top b { font-size: 18px; }
+.dgp-av { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; }
+.dgp-due { margin-left: auto; padding: 4px 12px; border-radius: 99px; background: var(--gold-soft); color: var(--gold-ink); font-size: 14px; font-weight: 700; }
+.dgp-st { margin-left: auto; font-size: 13px; color: var(--muted); }
+.dgp-st.ok { padding: 4px 12px; border-radius: 99px; background: var(--good-soft); color: var(--good); font-weight: 700; }
+.dgp-line { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.dgp-line .dgp-tag { width: 40px; height: 40px; flex: none; border-radius: 10px; object-fit: cover; background: var(--surface-2); cursor: zoom-in; }
+.dgp-tag.none { display: grid; place-items: center; color: var(--muted); cursor: pointer; }
+.dgp-tag.none .ic { width: 18px; height: 18px; --yellow: transparent; --coral: transparent; --mint: transparent; --sea: transparent; --card: transparent; }
+.dgp-name { flex: 1; min-width: 0; font-size: 15px; }
+.dgp-name small { display: block; font-size: 12px; color: var(--muted); }
+.dgp-amt { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.dgp-line.todo .dgp-name, .dgp-line.todo .dgp-amt { color: var(--muted); font-weight: 400; }
+.dgp-line.paid .dgp-amt { color: var(--good); }
+.dgp-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 14px; margin-top: 6px; border-radius: 14px; background: var(--surface-2); font-size: 14px; }
+.dgp-sum span { color: var(--muted); }
+.dgp-sum small { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--navy); }
+.dgp-act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.dgp-act button { min-height: 42px; font-size: 14px; }
+.dgp-act .ic { width: 16px; height: 16px; }
+
+/* 代購表單 */
+.row-form > .half { grid-column: auto; }
+.dg-qty { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.dg-qty input { flex: 1; min-width: 0; }
+.dg-photos { display: flex; gap: 8px; align-items: stretch; overflow-x: auto; }
+.dg-photos .info-photos { flex: none; }
+.dg-addph { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 84px; height: 84px; border-radius: 14px; cursor: pointer;
+  border: 1.5px dashed var(--line-2); color: var(--navy); font-size: 12px; font-weight: 600; background: var(--surface-2); }
+.dg-addph .ic { width: 22px; height: 22px; --yellow: transparent; --coral: transparent; --mint: transparent; --card: transparent; }
+.dg-addph.tag { color: var(--gold-ink); background: var(--gold-soft); border-color: rgb(227 165 42 / .45); }
+.dg-addph:active { transform: scale(.95); }
+.dg-status:empty { display: none; }
+.dg-region { margin: 2px 0; }
+.dg-region .ic { width: 18px; height: 18px; }
+.dg-buy { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--surface-2); }
+.dg-buy .must-row { margin: 0; font-weight: 600; }
+.dg-bought { display: flex; flex-direction: column; gap: 10px; animation: riseIn .4s var(--ease) both; }
+.dg-bought[hidden] { display: none; }
+.dg-price { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.dg-price label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+#dgTotal:empty { display: none; }
+#dgTotal { font-size: 15px; font-weight: 600; color: var(--navy); }
+.dg-multi { padding: 12px 14px; border-radius: 16px; background: var(--busan-soft); font-size: 14px; animation: riseIn .4s var(--ease) both; }
+.dg-multi ul { margin: 6px 0 10px; padding-left: 18px; }
+.dg-multi li small { margin-left: 6px; color: var(--muted); }
+.dg-multi button { width: 100%; }
+.dg-multi > small { display: block; margin-top: 8px; color: var(--muted); }
+#dgForm #dgSubmit { margin-top: 6px; min-height: 52px; font-size: 17px; }
+#dgForm .danger-link[hidden] { display: none; }

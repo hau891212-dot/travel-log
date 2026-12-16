@@ -36,7 +36,7 @@ function newTrip(name = '釜山 × 福岡') {
   return migrate({ id: uid(), name, currency: 'TWD', start: '', end: '', budget: 0 });
 }
 function migrate(t) {
-  t.members ||= []; t.prep ||= []; t.plan ||= []; t.money ||= []; t.bookings ||= []; t.info ||= [];
+  t.members ||= []; t.prep ||= []; t.plan ||= []; t.money ||= []; t.bookings ||= []; t.info ||= []; t.daigou ||= [];
   t.currency = (t.currency || 'TWD').toUpperCase();
   if (!t.rates) t.rates = t.currency === 'TWD' ? { ...DEFAULT_RATES } : {};
   return t;
@@ -1105,7 +1105,7 @@ function render() {
   $$('.cur-select').forEach(s => fillSelect(s, curOpts, guessCur($('#moneyForm').elements.date.value || todayStr())));
   fillSelect($('#convCur'), curOpts, CURS().includes('KRW') ? 'KRW' : base());
   renderCloud(); renderSurprise();
-  renderLive(); renderPrep(); renderPlan(); renderInfo(); renderMoney(); renderSettle(); renderSettings(); renderConverter();
+  renderLive(); renderPrep(); renderPlan(); renderInfo(); renderMoney(); renderSettle(); renderDaigou(); renderSettings(); renderConverter();
 }
 function resetForms() {
   resetPlanForm();
@@ -1270,7 +1270,7 @@ async function cloudPush(t) {
 
 // ===== 自動同步：所有旅程都登記在同一個共用空間，打開網站就同步 =====
 const SPACE = 'kfbvgdcgwj1p9j3uljtmx1ig0gbf';
-const untouched = t => !t.members.length && !t.plan.length && !t.money.length && !t.prep.length && !t.bookings.length && !t.info.length;
+const untouched = t => !t.members.length && !t.plan.length && !t.money.length && !t.prep.length && !t.bookings.length && !t.info.length && !t.daigou.length;
 cloud.joining = {};
 async function spaceSet(op, code) {
   const { F, store } = await fb();
@@ -2231,7 +2231,7 @@ function renderMoneySummary() {
 }
 
 // 底部面板：新增行程、分享資訊、記一筆、匯率換算都從下方滑上來
-const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet', '#detailSheet'];
+const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet', '#detailSheet', '#dgForm'];
 SHEETS.forEach(sel => document.body.append($(sel))); // 移到最外層，才不會被頁面內容蓋住
 function syncSheets() {
   const open = SHEETS.some(s => !$(s).classList.contains('collapsed'));
@@ -2249,6 +2249,7 @@ function closeSheets() {
   if (!$('#infoForm').classList.contains('collapsed')) { if (!$('#infoCancel').hidden) resetInfoForm(); openInfoForm(false); }
   if (!$('#moneyForm').classList.contains('collapsed')) { if ($('#moneyForm').classList.contains('editing')) resetMoneyForm(); openMoneyForm(false); }
   $('#detailSheet').classList.add('collapsed');
+  if (!$('#dgForm').classList.contains('collapsed')) { if ($('#dgForm').elements.id.value) resetDgForm(); $('#dgForm').classList.add('collapsed'); }
   openConv(false);
 }
 $('#sheetBack').addEventListener('click', closeSheets);
@@ -2269,7 +2270,7 @@ $('#quickBar').addEventListener('click', e => {
 });
 
 // ===== 2026-12 第三版：標題列、行程詳情、拖曳關閉（只管畫面，不動資料） =====
-const PAGE_TITLE = { live: '今天', prep: '準備清單', plan: '行程', info: '旅遊資訊', money: '記帳', settle: '花費統計', settings: '更多' };
+const PAGE_TITLE = { live: '今天', prep: '準備清單', plan: '行程', info: '旅遊資訊', money: '記帳', settle: '花費統計', daigou: '代購', settings: '更多' };
 function greeting(h = new Date().getHours()) {
   return h < 5 ? '晚安' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '午後好' : '晚安';
 }
@@ -2381,8 +2382,342 @@ function sheetDrag(sh) {
 }
 SHEETS.forEach(s => sheetDrag($(s)));
 
+// ===== 代購：要幫誰買什麼、在哪買，買到後拍價格牌，最後依人對帳 =====
+// 資料存在 trip.daigou（跟著雲端同步）；照片跟資訊分頁一樣存在 photos/{代碼}
+const DG_REGION = { kr: { name: '韓國', flag: 'kr', cur: 'KRW' }, jp: { name: '日本', flag: 'jp', cur: 'JPY' } };
+const DG_CAT = { beauty: ['美妝保養', 'sparkle'], drug: ['藥品保健', 'heart'], food: ['零食食品', 'bowl'], fashion: ['服飾配件', 'bag'], tech: ['3C 家電', 'phone'], home: ['生活雜貨', 'gift'], other: ['其他', 'note'] };
+let dgRegion = 'all', dgView = 'list', dgPhotos = [], dgTags = [], dgMultiItems = [], dgAiDone = false;
+const dgForm = $('#dgForm');
+const dgWho = x => (x.for || '').trim() || '未指定';
+const dgCur = x => x.cur || DG_REGION[x.region]?.cur || base();
+const dgSum = x => (+x.price || 0) * (+x.qty || 1);
+const dgBase = x => dgSum(x) * rateOf(dgCur(x));
+const dgThumb = (pid, cls = '') => `<img class="iph ${cls}" data-pid="${pid}" alt="" ${photoMem[pid + 't'] ? `src="${photoMem[pid + 't']}"` : ''}>`;
+const dgPhotoPrev = (ids, rm) => ids.map((id, i) => `<span class="ip-w">${dgThumb(id)}<button type="button" class="ip-x" data-${rm}="${i}" title="移除">${ic('x')}</button></span>`).join('');
+// 各幣別小計，例如「KRW 54,000 + JPY 3,280」
+function dgCurText(items) {
+  const by = {};
+  items.forEach(x => { by[dgCur(x)] = (by[dgCur(x)] || 0) + dgSum(x); });
+  return Object.entries(by).map(([c, v]) => fmtCur(v, c)).join(' + ');
+}
+
+function renderDaigou() {
+  const t = trip(), all = t.daigou;
+  const left = all.filter(x => !x.bought).length;
+  $$('[data-n=dg]').forEach(x => { x.textContent = left || ''; });
+  const names = [...new Set([...all.map(x => (x.for || '').trim()).filter(Boolean), ...t.members.map(m => m.name)])];
+  $('#dgPeople').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  $('#dgStores').innerHTML = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
+
+  const bought = all.filter(x => x.bought), due = bought.filter(x => !x.paid).reduce((s, x) => s + dgBase(x), 0);
+  const got = bought.filter(x => x.paid).reduce((s, x) => s + dgBase(x), 0);
+  const people = new Set(all.map(dgWho)).size;
+  $('#dgSummary').innerHTML = !all.length ? '' : `<div class="msum dg-sum">
+    <div class="ms-k">SHOPPING LIST<i>·</i>代購</div>
+    <div class="ms-big">${left ? `還要買 ${left} 件` : '全部買齊了'}</div>
+    <div class="ms-bar"><i style="width:${Math.round(bought.length / all.length * 100)}%"></i></div>
+    <div class="ms-row"><span>已買 ${bought.length} / ${all.length}</span><span>幫 ${people} 個人買</span></div>
+    <div class="ms-grid">
+      <div><small>待收</small><b>${money(due)}</b></div>
+      <div><small>已收</small><b>${money(got)}</b></div>
+      <div><small>代墊總額</small><b>${money(due + got)}</b></div>
+    </div>
+  </div>`;
+
+  const inR = r => all.filter(x => r === 'all' || (x.region || '') === r);
+  const regs = [['all', '全部', ''], ['kr', '韓國', 'kr'], ['jp', '日本', 'jp'], ...(inR('').length ? [['', '未分區', '']] : [])];
+  if (!regs.some(([v]) => v === dgRegion)) dgRegion = 'all';
+  $('#dgRegions').innerHTML = all.length ? regs.map(([v, l, f]) => {
+    const xs = inR(v), n = xs.filter(x => !x.bought).length;
+    return `<button type="button" data-dgr="${v}" class="${dgRegion === v ? 'on' : ''}">${f ? ic(f) : ''}${l}<small>${n ? `${n} 待買` : xs.length ? '買齊' : '0'}</small></button>`;
+  }).join('') : '';
+  $('#dgViews').hidden = !all.length;
+  $$('#dgViews [data-dgv]').forEach(b => b.classList.toggle('on', b.dataset.dgv === dgView));
+
+  const list = inR(dgRegion);
+  if (!all.length) {
+    $('#dgList').innerHTML = empty('還沒有要代購的東西～<br>拍商品照或朋友傳的截圖，AI 幫你填好', 'suitcase');
+  } else if (!list.length) {
+    $('#dgList').innerHTML = empty(`${DG_REGION[dgRegion]?.name || '這一區'}還沒有要買的東西`, 'suitcase');
+  } else if (dgView === 'people') {
+    $('#dgList').innerHTML = dgPeopleHtml(list);
+  } else {
+    const order = dgRegion === 'all' ? ['kr', 'jp', ''] : [dgRegion];
+    $('#dgList').innerHTML = order.map(r => {
+      const xs = list.filter(x => (x.region || '') === r); if (!xs.length) return '';
+      const todo = xs.filter(x => !x.bought), done = xs.filter(x => x.bought);
+      const stores = {};
+      todo.forEach(x => (stores[(x.store || '').trim() || '還沒決定在哪買'] ||= []).push(x));
+      const head = `<div class="dg-rh">${DG_REGION[r] ? ic(DG_REGION[r].flag) : ''}<b>${DG_REGION[r]?.name || '未分區'}</b><small>${todo.length ? `還要買 ${todo.length}` : '買齊了'}${done.length ? `・已買 ${done.length}` : ''}</small></div>`;
+      return head + Object.entries(stores).map(([st, ys]) => `<div class="dg-store">${ic('pin')}${esc(st)}<small>${ys.length}</small></div>${ys.map(dgRow).join('')}`).join('') +
+        (done.length ? `<div class="dg-store done">${ic('check')}已買到<small>${done.length}</small></div>${done.map(dgRow).join('')}` : '');
+    }).join('');
+  }
+  hydratePhotos($('#dgList'));
+}
+function dgRow(x) {
+  const [cn, cic] = DG_CAT[x.cat] || DG_CAT.other, pid = (x.photos || [])[0];
+  const cur = dgCur(x);
+  return `<div class="item mrow dg-row ${x.bought ? 'got' : ''}" data-dg="${x.id}">
+    <button type="button" class="dg-check" data-dgbuy title="${x.bought ? '已買到' : '買到了'}">${ic('check')}</button>
+    <span class="m-ic dg-pic">${pid ? dgThumb(pid) : ic(cic)}</span>
+    <div class="main">
+      <div class="title">${esc(x.name)}${(+x.qty || 1) > 1 ? ` <small>×${+x.qty}</small>` : ''}</div>
+      <div class="sub">幫 ${esc(dgWho(x))}・${cn}${x.bought && x.store ? `・${esc(x.store)}` : ''}</div>
+    </div>
+    <div class="amt">${x.bought
+      ? `${+x.price ? fmtCur(dgSum(x), cur) : '<span class="dg-warn">價格未填</span>'}${+x.price && cur !== base() ? `<small>≈ ${money(dgBase(x))}</small>` : ''}${x.paid ? '<small class="dg-paid">已收款</small>' : ''}`
+      : '<span class="dg-todo">待買</span>'}</div>
+  </div>`;
+}
+function dgPeopleHtml(list) {
+  const by = {};
+  list.forEach(x => (by[dgWho(x)] ||= []).push(x));
+  const rows = Object.entries(by).map(([who, xs]) => {
+    const bought = xs.filter(x => x.bought), unpaid = bought.filter(x => !x.paid);
+    return { who, xs, bought, unpaid, due: unpaid.reduce((s, x) => s + dgBase(x), 0) };
+  }).sort((a, b) => b.due - a.due || a.who.localeCompare(b.who, 'zh-Hant'));
+  return `<p class="muted small dg-rate">換算台幣用「更多 → 匯率」：${['KRW', 'JPY'].filter(c => c !== base() && trip().rates?.[c]).map(c => `1 ${c} = ${rateOf(c)} ${base()}`).join('、') || '還沒設定'}</p>` +
+    rows.map(({ who, xs, bought, unpaid, due }) => {
+      const status = !bought.length ? '<span class="dgp-st">還沒買</span>'
+        : unpaid.length ? `<span class="dgp-due">待收 ${money(due)}</span>` : '<span class="dgp-st ok">已收齊</span>';
+      return `<div class="card dg-person" data-who="${esc(who)}">
+        <div class="dgp-top"><span class="dgp-av">${esc([...who][0] || '?')}</span><b>${esc(who)}</b>${status}</div>
+        <div class="dgp-lines">${xs.map(x => `<div class="dgp-line ${x.bought ? '' : 'todo'} ${x.paid ? 'paid' : ''}" data-dg="${x.id}">
+          ${(x.tags || [])[0] ? dgThumb(x.tags[0], 'dgp-tag') : `<span class="dgp-tag none">${ic(x.bought ? 'receipt' : 'bag')}</span>`}
+          <span class="dgp-name">${esc(x.name)}${(+x.qty || 1) > 1 ? ` ×${+x.qty}` : ''}<small>${DG_REGION[x.region]?.name || ''}${x.store ? `・${esc(x.store)}` : ''}${x.paid ? '・已收款' : ''}</small></span>
+          <span class="dgp-amt">${x.bought ? (+x.price ? fmtCur(dgSum(x), dgCur(x)) : '價格未填') : '還沒買'}</span>
+        </div>`).join('')}</div>
+        ${bought.length ? `<div class="dgp-sum"><span>已買合計</span><b>${dgCurText(bought)}</b><small>≈ ${money(bought.reduce((s, x) => s + dgBase(x), 0))}</small></div>` : ''}
+        ${bought.length ? `<div class="dgp-act">
+          <button type="button" class="ghost" data-dgcopy>${ic('copy')} 複製明細</button>
+          ${unpaid.length ? `<button type="button" data-dgpaid>${ic('check')} 收到錢了</button>` : `<button type="button" class="ghost" data-dgunpaid>改回未收</button>`}
+        </div>` : ''}
+      </div>`;
+    }).join('');
+}
+// 複製給朋友的明細（貼到 LINE 用）
+function dgPersonText(who) {
+  const t = trip(), xs = t.daigou.filter(x => dgWho(x) === who && x.bought);
+  const lines = xs.map(x => `・${x.name}${(+x.qty || 1) > 1 ? ` ×${+x.qty}` : ''}　${+x.price ? fmtCur(dgSum(x), dgCur(x)) : '價格未填'}${x.paid ? '（已收）' : ''}`);
+  const unpaid = xs.filter(x => !x.paid), due = unpaid.reduce((s, x) => s + dgBase(x), 0);
+  const rates = [...new Set(xs.map(dgCur))].filter(c => c !== base()).map(c => `1 ${c} = ${rateOf(c)} ${base()}`).join('、');
+  const out = [`${who} 的代購明細`, ...lines, '', `合計 ${dgCurText(xs)}`,
+    unpaid.length ? `待付 ${dgCurText(unpaid)} ≈ ${money(Math.round(due))}` : '都已經付清了，謝謝！'];
+  if (rates) out.push(`（匯率 ${rates}）`);
+  return out.join('\n');
+}
+
+// --- 表單（底部面板） ---
+function openDgForm(open = true) { dgForm.classList.toggle('collapsed', !open); syncSheets(); }
+function dgBoughtUi() {
+  const el = dgForm.elements, on = el.bought.checked;
+  $('#dgBought').hidden = !on;
+  const x = { price: el.price.value, qty: el.qty.value, cur: el.cur.value };
+  $('#dgTotal').textContent = on && +x.price ? `共 ${fmtCur(dgSum(x), x.cur)}${x.cur !== base() ? `　≈ ${money(dgSum(x) * rateOf(x.cur))}` : ''}` : '';
+}
+function dgRegionCur() {
+  const r = dgForm.elements.region.value, c = DG_REGION[r]?.cur;
+  if (c && CURS().includes(c) && !+dgForm.elements.price.value) dgForm.elements.cur.value = c;
+}
+function renderDgPhotos() {
+  $('#dgPhotoPrev').innerHTML = dgPhotoPrev(dgPhotos, 'dgrm');
+  $('#dgTagPrev').innerHTML = dgPhotoPrev(dgTags, 'dgtrm');
+  hydratePhotos($('#dgPhotoPrev')); hydratePhotos($('#dgTagPrev'));
+  $('#dgAiBtn').hidden = !dgPhotos.length;
+}
+function resetDgForm() {
+  dgForm.reset();
+  const el = dgForm.elements;
+  el.id.value = ''; el.qty.value = 1;
+  if (DG_REGION[dgRegion]) el.region.value = dgRegion;
+  dgPhotos = []; dgTags = []; dgMultiItems = []; dgAiDone = false;
+  $('#dgMulti').innerHTML = ''; $('#dgStatus').textContent = '';
+  $('#dgTagStatus').textContent = '拍價格牌或收據，AI 會讀出價格，之後對帳有照片可看';
+  $('#dgFormTitle').textContent = '新增代購'; $('#dgSubmit').textContent = '加入清單'; $('#dgDel').hidden = true;
+  renderDgPhotos(); dgRegionCur(); dgBoughtUi();
+}
+function editDg(id, buy = false) {
+  const x = trip().daigou.find(y => y.id === id); if (!x) return;
+  resetDgForm();
+  const el = dgForm.elements;
+  for (const k of ['name', 'store', 'for', 'note', 'id']) el[k].value = x[k] || '';
+  el.region.value = x.region || 'kr'; el.cat.value = DG_CAT[x.cat] ? x.cat : 'other'; el.qty.value = x.qty || 1;
+  el.price.value = +x.price || ''; el.cur.value = dgCur(x); el.bought.checked = !!x.bought || buy; el.paid.checked = !!x.paid;
+  dgPhotos = [...(x.photos || [])]; dgTags = [...(x.tags || [])];
+  $('#dgFormTitle').textContent = buy && !x.bought ? '買到了！' : '編輯代購'; $('#dgSubmit').textContent = '儲存'; $('#dgDel').hidden = false;
+  renderDgPhotos(); dgBoughtUi(); openDgForm(true);
+  if (buy && !x.bought) setTimeout(() => $('#dgBuy').scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+}
+['input', 'change'].forEach(ev => dgForm.addEventListener(ev, e => {
+  if (e.target.name === 'region') dgRegionCur();
+  dgBoughtUi();
+}));
+$('#dgAdd').addEventListener('click', () => { if (dgForm.elements.id.value) resetDgForm(); openDgForm(true); });
+
+// --- 上傳照片 + AI 辨識 ---
+async function dgUpload(files, into, statusEl, max = 6) {
+  let n = 0;
+  for (const [i, file] of files.entries()) {
+    if (into.length >= max) { toast(`最多 ${max} 張照片`); break; }
+    statusEl.textContent = `上傳中 ${i + 1} / ${files.length}…`;
+    try { into.push(await uploadPhoto(file)); n++; renderDgPhotos(); }
+    catch { toast('照片上傳失敗，請確認網路後再試'); }
+  }
+  statusEl.textContent = '';
+  return n;
+}
+async function dgAi(kind, pids) {
+  const code = trip().sync;
+  if (!code) throw new Error('nosync');
+  const images = [];
+  for (const id of pids.slice(0, 3)) { const v = await photoGet(id); if (v) images.push(v); }
+  const r = await withTimeout(fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, images, kind }) }), 50000);
+  if (r.status === 429) throw new Error('limit');
+  if (r.status === 402) throw new Error('credit');
+  if (!r.ok) throw new Error('bad');
+  return r.json();
+}
+const dgAiErr = e => e.message === 'nosync' ? '這個旅程還沒同步到雲端，同步後才能用 AI 辨識，先手動填也可以'
+  : e.message === 'limit' ? '今天的 AI 辨識次數用完了，明天再試，先手動填也可以'
+  : e.message === 'credit' ? 'AI 額度用完了，請管理員儲值後再試，先手動填也可以'
+  : 'AI 辨識失敗，可以按「用 AI 重新辨識」再試，或直接手動填';
+// 新版雲端函式回傳 items；還沒部署新版時，舊版回傳 title / note，先湊合用
+function dgItemsFrom(o) {
+  if (Array.isArray(o?.items)) return o.items.filter(x => x && x.name);
+  if (o?.title) return [{ name: o.title, note: o.note || '', region: o.city === 'busan' ? 'kr' : o.city === 'fukuoka' ? 'jp' : '', cat: { drug: 'drug', food: 'food' }[o.cat] || '' }];
+  return [];
+}
+function dgTagFrom(o) {
+  if (o && 'price' in o) return o;
+  const text = `${o?.title || ''} ${o?.note || ''}`;
+  const m = /(?:₩|￦)\s*([\d,]+)|([\d,]+)\s*(?:원|韓元|韓幣)/.exec(text), j = /(?:¥|￥)\s*([\d,]+)|([\d,]+)\s*(?:円|日圓|日幣)/.exec(text);
+  const num = mm => +String(mm[1] || mm[2]).replace(/,/g, '');
+  return m ? { price: num(m), cur: 'KRW', name: o?.title || '' } : j ? { price: num(j), cur: 'JPY', name: o?.title || '' } : { price: 0, cur: '', name: o?.title || '' };
+}
+function dgFill(x) {
+  const el = dgForm.elements;
+  if (x.name) el.name.value = x.name;
+  if (DG_CAT[x.cat]) el.cat.value = x.cat;
+  if (DG_REGION[x.region]) el.region.value = x.region;
+  if (x.store && !el.store.value.trim()) el.store.value = x.store;
+  if (x.for && !el.for.value.trim()) el.for.value = x.for;
+  if (+x.qty > 1) el.qty.value = +x.qty;
+  if (x.note && !el.note.value.includes(x.note)) el.note.value = el.note.value.trim() ? `${el.note.value.trim()}\n${x.note}` : x.note;
+  dgRegionCur(); dgBoughtUi();
+}
+async function dgRecognize(auto = false) {
+  if (!dgPhotos.length) { if (!auto) toast('請先加商品照片'); return; }
+  const st = $('#dgStatus'), btn = $('#dgAiBtn');
+  btn.disabled = true; st.textContent = 'AI 辨識中…（約 5–15 秒）';
+  try {
+    const items = dgItemsFrom(await dgAi('dg-item', dgPhotos));
+    if (!items.length) { st.textContent = '照片裡看不出商品，請手動填寫'; return; }
+    dgFill(items[0]);
+    dgMultiItems = dgForm.elements.id.value ? [] : items;
+    $('#dgMulti').innerHTML = dgMultiItems.length > 1 ? `<div class="dg-multi">
+      <b>AI 找到 ${items.length} 樣商品</b>
+      <ul>${items.map(x => `<li>${esc(x.name)}${+x.qty > 1 ? ` ×${+x.qty}` : ''}${x.for ? `<small>幫 ${esc(x.for)}</small>` : ''}</li>`).join('')}</ul>
+      <button type="button" id="dgAddAll">${ic('plus')} 全部加入清單（${items.length} 項）</button>
+      <small>只想加一樣就改下面的欄位，按「加入清單」</small></div>` : '';
+    st.textContent = 'AI 已填好，確認一下再加入清單';
+  } catch (e) { st.textContent = dgAiErr(e); }
+  finally { btn.disabled = false; }
+}
+async function dgReadTag() {
+  const st = $('#dgTagStatus');
+  st.textContent = 'AI 讀價格中…';
+  try {
+    const o = dgTagFrom(await dgAi('dg-tag', dgTags.slice(-1)));
+    const el = dgForm.elements;
+    if (+o.price) { el.price.value = +o.price; if (o.cur && CURS().includes(o.cur)) el.cur.value = o.cur; }
+    dgBoughtUi();
+    st.textContent = +o.price
+      ? `價格牌：${fmtCur(o.price, o.cur || el.cur.value)}${o.name ? `・${o.name}` : ''}${o.note ? `（${o.note}）` : ''}，跟商品對得上再儲存`
+      : '看不出價格，請手動填單價';
+  } catch (e) { st.textContent = dgAiErr(e).replace('「用 AI 重新辨識」再試', '重新上傳價格牌'); }
+}
+$('#dgPhotoTop').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  if (dgForm.elements.id.value) resetDgForm();
+  openDgForm(true);
+  if (await dgUpload(files, dgPhotos, $('#dgStatus')) && !dgAiDone) { dgAiDone = true; dgRecognize(true); }
+});
+$('#dgPhotoAdd').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length && await dgUpload(files, dgPhotos, $('#dgStatus')) && !dgForm.elements.id.value && !dgAiDone) { dgAiDone = true; dgRecognize(true); }
+});
+$('#dgTagInput').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length && await dgUpload(files, dgTags, $('#dgTagStatus'), 4)) { dgForm.elements.bought.checked = true; dgBoughtUi(); dgReadTag(); }
+});
+$('#dgAiBtn').addEventListener('click', () => dgRecognize(false));
+dgForm.addEventListener('click', e => {
+  const r = e.target.closest('[data-dgrm]')?.dataset.dgrm, rt = e.target.closest('[data-dgtrm]')?.dataset.dgtrm;
+  if (r != null) { dgPhotos.splice(+r, 1); return renderDgPhotos(); }
+  if (rt != null) { dgTags.splice(+rt, 1); return renderDgPhotos(); }
+  if (e.target.closest('.iph')) return openLightbox(e.target.closest('.iph').dataset.pid);
+  if (e.target.closest('#dgAddAll')) {
+    const t = trip(), now = Date.now(), el = dgForm.elements, region = el.region.value;
+    // 截圖裡都沒寫是誰要的 / 在哪買，就用表單上填的（套用到每一樣）
+    const who = dgMultiItems.some(x => x.for) ? '' : el.for.value.trim(), store = dgMultiItems.some(x => x.store) ? '' : el.store.value.trim();
+    dgMultiItems.forEach((x, i) => t.daigou.push({ id: uid(), region: DG_REGION[x.region] ? x.region : region, name: x.name, cat: DG_CAT[x.cat] ? x.cat : 'other',
+      store: x.store || store, for: x.for || who, qty: Math.max(1, +x.qty || 1), note: x.note || '', photos: [...dgPhotos], bought: false, at: now + i }));
+    const n = dgMultiItems.length;
+    save(); resetDgForm(); openDgForm(false); render();
+    toast(`已加入 ${n} 項代購`);
+  }
+});
+$('#dgDel').addEventListener('click', () => {
+  const id = dgForm.elements.id.value, x = trip().daigou.find(y => y.id === id); if (!x) return;
+  resetDgForm(); openDgForm(false);
+  removeWithUndo('daigou', id, x.name);
+});
+dgForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(dgForm)), t = trip();
+  const name = (f.name || '').trim();
+  if (!name) return toast('請填商品名稱（或拍照讓 AI 填）');
+  const old = f.id ? t.daigou.find(x => x.id === f.id) : null;
+  const rec = { region: DG_REGION[f.region] ? f.region : '', name, cat: DG_CAT[f.cat] ? f.cat : 'other', store: (f.store || '').trim(), for: (f.for || '').trim(),
+    qty: Math.max(1, Math.round(+f.qty || 1)), note: (f.note || '').trim(), photos: [...dgPhotos], tags: [...dgTags],
+    bought: !!f.bought, price: +f.price || 0, cur: f.cur || DG_REGION[f.region]?.cur || base(), at: old?.at || Date.now() };
+  if (rec.bought) { rec.boughtAt = old?.boughtAt || Date.now(); rec.paid = !!f.paid; }
+  if (old) { for (const k of Object.keys(old)) if (k !== 'id') delete old[k]; Object.assign(old, rec); }
+  else t.daigou.push({ id: uid(), ...rec });
+  if (rec.region && dgRegion !== 'all' && dgRegion !== rec.region) dgRegion = rec.region;
+  save(); resetDgForm(); openDgForm(false); render();
+  toast(rec.bought && !old?.bought ? `買到了「${esc(name)}」` : `${old ? '已更新' : '已加入'}「${esc(name)}」`);
+});
+
+// --- 清單上的操作 ---
+$('#dgRegions').addEventListener('click', e => {
+  const r = e.target.closest('[data-dgr]')?.dataset.dgr; if (r == null || r === dgRegion) return;
+  dgRegion = r; renderDaigou();
+});
+$('#dgViews').addEventListener('click', e => {
+  const v = e.target.closest('[data-dgv]')?.dataset.dgv; if (!v || v === dgView) return;
+  dgView = v; renderDaigou();
+});
+$('#dgList').addEventListener('click', e => {
+  if (e.target.closest('.iph') && e.target.closest('.dg-person')) return openLightbox(e.target.closest('.iph').dataset.pid);
+  const person = e.target.closest('.dg-person')?.dataset.who, t = trip();
+  if (person != null && e.target.closest('[data-dgcopy]')) return copyText(dgPersonText(person), `已複製 ${esc(person)} 的明細`);
+  if (person != null && (e.target.closest('[data-dgpaid]') || e.target.closest('[data-dgunpaid]'))) {
+    const pay = !!e.target.closest('[data-dgpaid]');
+    const xs = t.daigou.filter(x => dgWho(x) === person && x.bought && !!x.paid !== pay);
+    xs.forEach(x => { x.paid = pay; });
+    save(); render(); navigator.vibrate?.(10);
+    return toast(pay ? `${esc(person)} 的錢收到了` : `已改回未收`, '復原', () => { xs.forEach(x => { x.paid = !pay; }); save(); render(); });
+  }
+  const id = e.target.closest('[data-dg]')?.dataset.dg; if (!id) return;
+  editDg(id, !!e.target.closest('[data-dgbuy]'));
+});
+
 resetForms();
 resetInfoForm();
+resetDgForm();
 openInfoForm(false);
 openPlanForm(false);
 cloudInit();
@@ -2390,7 +2725,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261216095655';
+const APP_VERSION = '20261216114510';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
