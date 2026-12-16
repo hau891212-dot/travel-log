@@ -1269,3 +1269,15 @@ button.ds-prep > .ic { width: 15px; height: 15px; color: var(--muted); }
 
 /* 讓最後一張卡片不會被右下角的新增按鈕擋住 */
 #tab-plan, #tab-info, #tab-money { padding-bottom: 76px; }
+
+/* =========================== 配色：海風薄荷 =========================== */
+:root {
+  --bg: #eff5f3; --surface: #ffffff; --surface-2: #e5efec; --surface-3: #d7e5e1;
+  --ink: #0f2a2c; --ink-2: #3c5759; --muted: #7d9395; --line: rgb(15 42 44 / .08); --line-2: rgb(15 42 44 / .14);
+  --navy: #0e5f5c; --navy-2: #157572; --on-navy: #fff;
+  --gold: #e3a52a; --gold-soft: #fbefcf; --gold-soft-2: #fdf6e3; --gold-ink: #8a5f0c; --hl: #ffd86b; --stay-bg: #fbf4e0;
+  --glow-2: #7ff0d8; --hero-ink: #0e5f5c;
+  --hero: radial-gradient(120% 90% at 100% 0%, rgb(255 216 107 / .26), transparent 55%), linear-gradient(150deg, #0b3f4a 0%, #0e5f5c 50%, #1f8a7a 100%);
+  --hero-shadow: 0 18px 40px -18px rgb(14 95 92 / .7);
+  --flight: linear-gradient(135deg, #0e4a52, #0b3440);
+}
