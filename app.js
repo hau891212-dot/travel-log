@@ -2575,13 +2575,13 @@ async function dgAi(kind, pids) {
   const r = await withTimeout(fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, images, kind }) }), 50000);
   if (r.status === 429) throw new Error('limit');
   if (r.status === 402) throw new Error('credit');
-  if (!r.ok) throw new Error('bad');
+  if (!r.ok) throw new Error('bad ' + r.status);
   return r.json();
 }
 const dgAiErr = e => e.message === 'nosync' ? '這個旅程還沒同步到雲端，同步後才能用 AI 辨識，先手動填也可以'
   : e.message === 'limit' ? '今天的 AI 辨識次數用完了，明天再試，先手動填也可以'
   : e.message === 'credit' ? 'AI 額度用完了，請管理員儲值後再試，先手動填也可以'
-  : 'AI 辨識失敗，可以按「用 AI 重新辨識」再試，或直接手動填';
+  : `AI 辨識失敗（${e.message}），可以按「用 AI 重新辨識」再試，或直接手動填`;
 // 新版雲端函式回傳 items；還沒部署新版時，舊版回傳 title / note，先湊合用
 function dgItemsFrom(o) {
   if (Array.isArray(o?.items)) return o.items.filter(x => x && x.name);
@@ -2725,7 +2725,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261216114510';
+const APP_VERSION = '20261216123525';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
