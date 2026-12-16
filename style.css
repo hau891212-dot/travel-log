@@ -1368,3 +1368,10 @@ button.dg-check:active { transform: scale(.85); }
 .dg-multi > small { display: block; margin-top: 8px; color: var(--muted); }
 #dgForm #dgSubmit { margin-top: 6px; min-height: 52px; font-size: 17px; }
 #dgForm .danger-link[hidden] { display: none; }
+
+/* 代購：打過的店家／人名，直接點選 */
+.dg-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 4px; }
+.dg-pick:empty { display: none; }
+.dg-chip { min-height: 36px; padding: 0 14px; font-size: 15px; background: #fffefa; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.dg-chip:active { background: var(--gold-soft); }
+.dg-pick .dg-chip.on, .dg-chip.on { background: var(--gold-soft); border-color: var(--gold); }

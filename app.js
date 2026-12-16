@@ -2407,7 +2407,11 @@ function renderDaigou() {
   $$('[data-n=dg]').forEach(x => { x.textContent = left || ''; });
   const names = [...new Set([...all.map(x => (x.for || '').trim()).filter(Boolean), ...t.members.map(m => m.name)])];
   $('#dgPeople').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
-  $('#dgStores').innerHTML = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
+  const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
+  $('#dgStores').innerHTML = stores.map(n => `<option value="${esc(n)}">`).join('');
+  // 打過的名字變成可以直接點的選項
+  const pick = (box, list) => { box.innerHTML = list.map(n => `<button type="button" class="dg-chip" data-pick="${esc(n)}">${esc(n)}</button>`).join(''); };
+  pick($('#dgForPick'), names); pick($('#dgStorePick'), stores);
 
   const bought = all.filter(x => x.bought), due = bought.filter(x => !x.paid).reduce((s, x) => s + dgBase(x), 0);
   const got = bought.filter(x => x.paid).reduce((s, x) => s + dgBase(x), 0);
@@ -2654,6 +2658,12 @@ $('#dgTagInput').addEventListener('change', async e => {
 });
 $('#dgAiBtn').addEventListener('click', () => dgRecognize(false));
 dgForm.addEventListener('click', e => {
+  const c = e.target.closest('.dg-chip'); if (!c) return;
+  const f = dgForm.elements[c.parentElement.dataset.field];
+  f.value = f.value === c.dataset.pick ? '' : c.dataset.pick; // 再點一次取消
+  dgForm.dispatchEvent(new Event('change', { bubbles: true }));
+});
+dgForm.addEventListener('click', e => {
   const r = e.target.closest('[data-dgrm]')?.dataset.dgrm, rt = e.target.closest('[data-dgtrm]')?.dataset.dgtrm;
   if (r != null) { dgPhotos.splice(+r, 1); return renderDgPhotos(); }
   if (rt != null) { dgTags.splice(+rt, 1); return renderDgPhotos(); }
@@ -2725,7 +2735,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261216123525';
+const APP_VERSION = '20261216130103';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
