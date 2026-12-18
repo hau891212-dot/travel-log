@@ -380,7 +380,7 @@ $('#planFilter').addEventListener('click', e => {
 
 const sortedPlan = () => [...trip().plan].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 
-// ===== 驚喜模式：只有規劃者看得到未來的行程，旅伴當天 00:00 才解鎖 =====
+// ===== 驚喜模式：只有規劃者看得到未來的行程，旅伴每天 00:00 解鎖今天和明天 =====
 // 誰是規劃者記在這支手機（db.planner），不會同步；其他裝置輸入密碼即可成為規劃者
 let surprisePreview = false;
 const surpriseOn = (t = trip()) => !!t.surprise?.on;
@@ -388,21 +388,25 @@ const isPlanner = (t = trip()) => !surpriseOn(t) || (!!db.planner?.[t.id] && !su
 // 航班、機場接送一律公開（大家要知道幾點集合），其他行程可個別勾「不隱藏」
 const autoPublic = p => kindOf(p) === 'flight' || (kindOf(p) === 'transit' && p.mode === 'pickup');
 const isPublic = p => !!p.pub || autoPublic(p);
-const isLocked = (p, t = trip()) => !isPlanner(t) && !isPublic(p) && p.date > todayStr();
-const lockedCount = (t = trip()) => t.plan.filter(p => !isPublic(p) && p.date > todayStr()).length;
+// 旅伴看得到到哪一天：今天＋明天（每天 00:00 多解鎖一天）
+const AHEAD = 1;
+const revealUntil = () => addDays(todayStr(), AHEAD);
+const unlockDate = d => addDays(d, -AHEAD);
+const isLocked = (p, t = trip()) => !isPlanner(t) && !isPublic(p) && p.date > revealUntil();
+const lockedCount = (t = trip()) => t.plan.filter(p => !isPublic(p) && p.date > revealUntil()).length;
 async function pinHash(pin, salt) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 function unlockIn(date) {
-  let m = Math.max(0, Math.round((new Date(date + 'T00:00') - new Date()) / 6e4));
+  let m = Math.max(0, Math.round((new Date(unlockDate(date) + 'T00:00') - new Date()) / 6e4));
   const d = Math.floor(m / 1440); m -= d * 1440;
   const h = Math.floor(m / 60); m -= h * 60;
   return [d && `${d} 天`, h && `${h} 小時`, `${m} 分`].filter(Boolean).join(' ');
 }
 const lockedCard = (d, n) => `<div class="locked-day">
   <span class="ld-ic">${ic('gift')}</span>
-  <div><b>${n} 個神秘行程</b><small>${fmtDate(d)} 00:00 解鎖・還有 ${unlockIn(d)}</small></div>
+  <div><b>${n} 個神秘行程</b><small>${fmtDate(unlockDate(d))} 00:00 解鎖・還有 ${unlockIn(d)}</small></div>
   ${ic('lock')}
 </div>`;
 const mapLink = place => /^https?:\/\//i.test(place || '')
@@ -510,10 +514,10 @@ function renderPlan() {
   $('#planAddToggle').hidden = !planner;
   $('#planForm').classList.toggle('surprise-on', on);
   $('#surpriseBanner').innerHTML = !on ? '' : planner
-    ? `<div class="s-banner">${ic('gift')}<span>驚喜模式中：旅伴看不到 <b>${lockedCount()}</b> 個未來行程，每天 00:00 解鎖當天的</span><button type="button" class="link" data-sp="preview">旅伴視角</button></div>`
+    ? `<div class="s-banner">${ic('gift')}<span>驚喜模式中：旅伴看不到 <b>${lockedCount()}</b> 個未來行程，每天 00:00 解鎖今天和明天的</span><button type="button" class="link" data-sp="preview">旅伴視角</button></div>`
     : surprisePreview
       ? `<div class="s-banner preview">${ic('people')}<span>旅伴視角預覽中</span><button type="button" class="link" data-sp="endpreview">結束預覽</button></div>`
-      : `<div class="s-banner">${ic('gift')}<span>行程是驚喜！每天 00:00 解鎖當天的行程</span></div>`;
+      : `<div class="s-banner">${ic('gift')}<span>行程是驚喜！每天 00:00 解鎖今天和明天的行程</span></div>`;
   const all = sortedPlan();
   $('#planList').classList.toggle('no-edit', !planner); $('#todayList').classList.toggle('no-edit', !planner);
   const vis = all.filter(p => !isLocked(p));
@@ -526,7 +530,7 @@ function renderPlan() {
   // 連住多晚：入住日之後到退房日，每天都顯示一張「續住 / 退房」卡片
   list.forEach(p => {
     if (kindOf(p) !== 'stay' || !p.out || p.out <= p.date) return;
-    const pub = isPublic(p) || p.date <= todayStr();
+    const pub = isPublic(p) || p.date <= revealUntil();
     for (let d = addDays(p.date, 1); d <= p.out; d = addDays(d, 1))
       (byDay[d] ||= []).unshift({ ...p, date: d, cont: true, pub });
   });
@@ -558,7 +562,7 @@ function renderPlan() {
         </div>
         ${one ? `<div class="dc-nav"><button type="button" class="icon prev" data-day="${prevD || ''}" ${prevD ? '' : 'disabled'} title="前一天">${ic('arrow')}</button><button type="button" class="icon" data-day="${nextD || ''}" ${nextD ? '' : 'disabled'} title="下一天">${ic('arrow')}</button></div>` : ''}
       </div>
-      ${items.length ? `<div class="timeline${cities.length > 1 ? ' multi' : ''}">${dayFlow(items, d, p => planner && on && !isPublic(p) && d > today ? 'secret' : '')}</div>` : ''}
+      ${items.length ? `<div class="timeline${cities.length > 1 ? ' multi' : ''}">${dayFlow(items, d, p => planner && on && !isPublic(p) && d > revealUntil() ? 'secret' : '')}</div>` : ''}
       ${hidden ? lockedCard(d, hidden) : ''}
       ${one && nextD ? `<button type="button" class="day-next" data-day="${nextD}">下一天・D${dayNo(nextD)} ${fmtDate(nextD)} ${ic('arrow')}</button>` : ''}`;
   }).join('') || (all.length ? empty('這個分類還沒有東西', 'compass') : empty('還沒有行程～<br>從上面加入第一站吧！', 'torii'));
@@ -652,7 +656,7 @@ function renderLive() {
     html += `<div class="up mystery">
       <div class="up-k">${ic('gift')}<span>下一站・神秘行程</span></div>
       <div class="up-title">還不能說的驚喜</div>
-      <div class="up-when">${fmtDate(next.date)} 00:00 解鎖</div>
+      <div class="up-when">${fmtDate(unlockDate(next.date))} 00:00 解鎖</div>
       <div class="up-pill">${ic('hourglass')}還有 ${unlockIn(next.date)}</div>
     </div>`;
   } else if (next) {
@@ -904,7 +908,7 @@ $('#bookingForm').addEventListener('submit', e => {
   save(); render(); toast(f.id ? '訂位已更新' : '訂位已儲存');
 });
 function renderBookings() {
-  const list = [...trip().bookings].filter(b => isPlanner() || !b.date || b.date <= todayStr()).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+  const list = [...trip().bookings].filter(b => isPlanner() || !b.date || b.date <= revealUntil()).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   $('#bookingList').innerHTML = list.map(bookingItem).join('') ||
     '<p class="muted small">機票、渡輪、住宿的訂位代號存在這裡，當天會出現在「即時」頁，點一下就能複製。</p>';
 }
@@ -1032,7 +1036,7 @@ function renderSurprise() {
   const on = surpriseOn(t), planner = !!db.planner?.[t.id];
   box.innerHTML = !on ? `
     <div class="s-head">${ic('gift')}<b>讓旅伴當天才知道行程</b></div>
-    <p class="muted small">開啟後只有你看得到未來的行程；旅伴的手機會顯示「神秘行程」，每天 00:00 自動解鎖當天的。航班和機場接送會自動公開，其他想讓大家知道的行程，可以個別勾「不隱藏這一項」。</p>
+    <p class="muted small">開啟後只有你看得到未來的行程；旅伴的手機會顯示「神秘行程」，每天 00:00 自動解鎖今天和明天的。航班和機場接送會自動公開，其他想讓大家知道的行程，可以個別勾「不隱藏這一項」。</p>
     <form class="s-form" data-sp-form="on">
       <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="設定規劃者密碼（4–8 位數字）" required autocomplete="new-password">
       <button>開啟驚喜模式</button>
@@ -1046,7 +1050,7 @@ function renderSurprise() {
     </div>`
   : `
     <div class="s-head">${ic('lock')}<b>行程是驚喜</b></div>
-    <p class="muted small">規劃者把行程藏起來了，每天 00:00 會解鎖當天的行程。</p>
+    <p class="muted small">規劃者把行程藏起來了，每天 00:00 會解鎖今天和明天的行程。</p>
     <form class="s-form" data-sp-form="claim">
       <input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="我是規劃者：輸入密碼" required autocomplete="current-password">
       <button>解鎖</button>
@@ -2307,7 +2311,7 @@ function detailHtml(p) {
   return `
     <div class="dt-top">
       <span class="dt-ic ${k}">${ic(kindIcon(p))}</span>
-      <div class="dt-tags">${KIND_NAME[k] || '行程'}${k === 'transit' ? '・' + mName : ''}${CITY[p.city] ? `<span class="dt-city ${p.city}">${CITY[p.city].name}</span>` : ''}${surpriseOn() && planner && !isPublic(p) ? `<span class="dt-secret">${ic('lock')}旅伴當天才看得到</span>` : ''}</div>
+      <div class="dt-tags">${KIND_NAME[k] || '行程'}${k === 'transit' ? '・' + mName : ''}${CITY[p.city] ? `<span class="dt-city ${p.city}">${CITY[p.city].name}</span>` : ''}${surpriseOn() && planner && !isPublic(p) ? `<span class="dt-secret">${ic('lock')}旅伴前一天才看得到</span>` : ''}</div>
     </div>
     <h2 class="dt-title">${linkify(planTitle(p))}</h2>
     ${main}
