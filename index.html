@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261219003056">
+<link rel="stylesheet" href="style.css?v=20261225233453">
 </head>
 <body>
 <!-- 開場動畫（2026-12 重新設計）：每次載入頁面（滑掉重開）都播，從背景切回來不會重播，點一下可跳過 -->
@@ -403,10 +403,55 @@
     <div id="dgViews" class="seg dg-views">
       <button type="button" data-dgv="list" class="on"><svg class="ic"><use href="#ic-bag"/></svg>購買清單</button>
       <button type="button" data-dgv="people"><svg class="ic"><use href="#ic-people"/></svg>依人對帳</button>
+      <button type="button" data-dgv="tax"><svg class="ic"><use href="#ic-refund"/></svg>日本退稅<small class="subnav-n" data-n="tf"></small></button>
+    </div>
+    <div id="tfTop" class="tf-top" hidden>
+      <label class="tf-shoot"><svg class="ic"><use href="#ic-receipt"/></svg><span>拍退稅收據<small>AI 讀出單號、品項、含稅價</small></span><input type="file" accept="image/*" multiple hidden id="tfReceiptIn"></label>
+      <label class="tf-shoot cash"><svg class="ic"><use href="#ic-coins"/></svg><span>拍現金退稅畫面<small>退稅機的表單清單，可一次拍好幾張</small></span><input type="file" accept="image/*" multiple hidden id="tfCashIn"></label>
     </div>
     <div id="dgList"></div>
     <button type="button" id="dgAdd" class="plan-add"><svg class="ic"><use href="#ic-plus"/></svg> 新增代購</button>
     <datalist id="dgStores"></datalist><datalist id="dgPeople"></datalist>
+    <form id="tfForm" class="row-form card sheet collapsed">
+      <div class="sheet-head"><div class="form-title" id="tfFormTitle">退稅收據</div><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
+      <div class="dg-photos"><div class="info-photos" id="tfPhotoPrev"></div><label class="dg-addph tag" title="加收據照片"><svg class="ic"><use href="#ic-receipt"/></svg><span>收據照</span><input type="file" accept="image/*" multiple hidden id="tfPhotoAdd"></label></div>
+      <div class="muted small dg-status" id="tfStatus"></div>
+      <button type="button" class="ghost" id="tfAiBtn" hidden><svg class="ic"><use href="#ic-sparkle"/></svg> 用 AI 重新讀收據</button>
+      <label class="half tf-f">免稅單號<input name="no" inputmode="numeric" autocomplete="off" placeholder="例如 6885642"></label>
+      <label class="half tf-f">日期<input name="date" type="date"></label>
+      <input name="store" placeholder="店名，例如 松本清、唐吉訶德" autocomplete="off">
+      <div class="tf-box">
+        <div class="tf-bh">退稅方式</div>
+        <div class="seg tf-method">
+          <label><input type="radio" name="method" value="card" checked>信用卡退稅</label>
+          <label><input type="radio" name="method" value="cash">現金已退</label>
+        </div>
+        <div class="seg tf-status" id="tfStatusSeg">
+          <label><input type="radio" name="status" value="todo" checked>還沒申請</label>
+          <label><input type="radio" name="status" value="applied">已申請</label>
+          <label><input type="radio" name="status" value="done">已入帳</label>
+        </div>
+        <div class="dg-price" id="tfCashBox" hidden>
+          <label>退稅金額（日幣）<input name="refund" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+          <label>手續費（日幣）<input name="fee" type="number" min="0" step="1" inputmode="numeric" placeholder="自動"></label>
+        </div>
+        <div class="muted small" id="tfFeeHint"></div>
+      </div>
+      <div class="tf-box">
+        <div class="tf-bh">收據上的品項<small>價格請填含稅小計（數量乘過）</small></div>
+        <div id="tfLines"></div>
+        <button type="button" class="ghost tf-addline" id="tfAddLine"><svg class="ic"><use href="#ic-plus"/></svg> 加一個品項</button>
+        <div class="dg-price">
+          <label>收據含稅合計<input name="total" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+          <label>收據上的稅額<input name="tax" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+        </div>
+        <div class="tf-check" id="tfCheck"></div>
+      </div>
+      <datalist id="tfPeople"></datalist>
+      <input type="hidden" name="id">
+      <button id="tfSubmit">儲存收據</button>
+      <button type="button" class="danger-link" id="tfDel" hidden>刪除這張收據</button>
+    </form>
     <form id="dgForm" class="row-form card sheet collapsed">
       <div class="sheet-head"><div class="form-title" id="dgFormTitle">新增代購</div><button type="button" class="icon sheet-x" data-sheet-close title="關閉"><svg class="ic"><use href="#ic-x"/></svg></button></div>
       <div class="dg-photos"><div class="info-photos" id="dgPhotoPrev"></div><label class="dg-addph" title="加商品照片"><svg class="ic"><use href="#ic-plus"/></svg><span>商品照</span><input type="file" accept="image/*" multiple hidden id="dgPhotoAdd"></label></div>
@@ -433,6 +478,10 @@
           <div class="dg-price">
             <label>單價<input name="price" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
             <label>幣別<select name="cur" class="cur-select"></select></label>
+          </div>
+          <div class="dg-price tf-ptype" id="dgPtype" hidden>
+            <label>這個價格是<select name="ptype"><option value="in">含稅價</option><option value="ex">未稅價</option><option value="net">退稅後的價格</option></select></label>
+            <label>稅率<select name="rate"><option value="10">10%</option><option value="8">8%（食品）</option></select></label>
           </div>
           <div class="preview" id="dgTotal"></div>
           <label class="must-row"><input type="checkbox" name="paid"> 已經收到錢了</label>
@@ -582,6 +631,6 @@
     <div id="convOut" class="conv-out"></div>
   </div>
 </div>
-<script src="app.js?v=20261219003056"></script>
+<script src="app.js?v=20261225233453"></script>
 </body>
 </html>

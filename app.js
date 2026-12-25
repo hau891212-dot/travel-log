@@ -36,7 +36,7 @@ function newTrip(name = '釜山 × 福岡') {
   return migrate({ id: uid(), name, currency: 'TWD', start: '', end: '', budget: 0 });
 }
 function migrate(t) {
-  t.members ||= []; t.prep ||= []; t.plan ||= []; t.money ||= []; t.bookings ||= []; t.info ||= []; t.daigou ||= [];
+  t.members ||= []; t.prep ||= []; t.plan ||= []; t.money ||= []; t.bookings ||= []; t.info ||= []; t.daigou ||= []; t.taxfree ||= [];
   t.currency = (t.currency || 'TWD').toUpperCase();
   if (!t.rates) t.rates = t.currency === 'TWD' ? { ...DEFAULT_RATES } : {};
   return t;
@@ -1274,7 +1274,7 @@ async function cloudPush(t) {
 
 // ===== 自動同步：所有旅程都登記在同一個共用空間，打開網站就同步 =====
 const SPACE = 'kfbvgdcgwj1p9j3uljtmx1ig0gbf';
-const untouched = t => !t.members.length && !t.plan.length && !t.money.length && !t.prep.length && !t.bookings.length && !t.info.length && !t.daigou.length;
+const untouched = t => !t.members.length && !t.plan.length && !t.money.length && !t.prep.length && !t.bookings.length && !t.info.length && !t.daigou.length && !t.taxfree.length;
 cloud.joining = {};
 async function spaceSet(op, code) {
   const { F, store } = await fb();
@@ -2235,7 +2235,7 @@ function renderMoneySummary() {
 }
 
 // 底部面板：新增行程、分享資訊、記一筆、匯率換算都從下方滑上來
-const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet', '#detailSheet', '#dgForm'];
+const SHEETS = ['#planForm', '#infoForm', '#moneyForm', '#convSheet', '#detailSheet', '#dgForm', '#tfForm'];
 SHEETS.forEach(sel => document.body.append($(sel))); // 移到最外層，才不會被頁面內容蓋住
 function syncSheets() {
   const open = SHEETS.some(s => !$(s).classList.contains('collapsed'));
@@ -2254,6 +2254,7 @@ function closeSheets() {
   if (!$('#moneyForm').classList.contains('collapsed')) { if ($('#moneyForm').classList.contains('editing')) resetMoneyForm(); openMoneyForm(false); }
   $('#detailSheet').classList.add('collapsed');
   if (!$('#dgForm').classList.contains('collapsed')) { if ($('#dgForm').elements.id.value) resetDgForm(); $('#dgForm').classList.add('collapsed'); }
+  if (!$('#tfForm').classList.contains('collapsed')) { if ($('#tfForm').elements.id.value) resetTfForm(); $('#tfForm').classList.add('collapsed'); }
   openConv(false);
 }
 $('#sheetBack').addEventListener('click', closeSheets);
@@ -2439,11 +2440,17 @@ function renderDaigou() {
     const xs = inR(v), n = xs.filter(x => !x.bought).length;
     return `<button type="button" data-dgr="${v}" class="${dgRegion === v ? 'on' : ''}">${f ? ic(f) : ''}${l}<small>${n ? `${n} 待買` : xs.length ? '買齊' : '0'}</small></button>`;
   }).join('') : '';
-  $('#dgViews').hidden = !all.length;
   $$('#dgViews [data-dgv]').forEach(b => b.classList.toggle('on', b.dataset.dgv === dgView));
+  const tax = dgView === 'tax';
+  $('#dgRegions').hidden = tax || !all.length; $('#tfTop').hidden = !tax; $('#dgSummary').hidden = tax;
+  $('#dgAdd').hidden = tax; $('#tab-daigou .photo-top').hidden = tax;
+  const tfTodo = tfModel().cardTodo.length;
+  $$('[data-n=tf]').forEach(x => { x.textContent = tfTodo || ''; });
 
   const list = inR(dgRegion);
-  if (!all.length) {
+  if (tax) {
+    $('#dgList').innerHTML = tfHtml();
+  } else if (!all.length) {
     $('#dgList').innerHTML = empty('還沒有要代購的東西～<br>拍商品照或朋友傳的截圖，AI 幫你填好', 'suitcase');
   } else if (!list.length) {
     $('#dgList').innerHTML = empty(`${DG_REGION[dgRegion]?.name || '這一區'}還沒有要買的東西`, 'suitcase');
@@ -2522,6 +2529,8 @@ function dgBoughtUi() {
   const el = dgForm.elements, on = el.bought.checked;
   $('#dgBought').hidden = !on;
   const x = { price: el.price.value, qty: el.qty.value, cur: el.cur.value };
+  const jp = el.region.value === 'jp';
+  $('#dgPtype').hidden = !jp;
   $('#dgTotal').textContent = on && +x.price ? `共 ${fmtCur(dgSum(x), x.cur)}${x.cur !== base() ? `　≈ ${money(dgSum(x) * rateOf(x.cur))}` : ''}` : '';
 }
 function dgRegionCur() {
@@ -2540,6 +2549,7 @@ function resetDgForm() {
   el.id.value = ''; el.qty.value = 1;
   if (DG_REGION[dgRegion]) el.region.value = dgRegion;
   dgPhotos = []; dgTags = []; dgMultiItems = []; dgAiDone = false;
+  el.ptype.value = 'in'; el.rate.value = '10';
   $('#dgMulti').innerHTML = ''; $('#dgStatus').textContent = '';
   $('#dgTagStatus').textContent = '拍價格牌或收據，AI 會讀出價格，之後對帳有照片可看';
   $('#dgFormTitle').textContent = '新增代購'; $('#dgSubmit').textContent = '加入清單'; $('#dgDel').hidden = true;
@@ -2552,6 +2562,7 @@ function editDg(id, buy = false) {
   for (const k of ['name', 'store', 'for', 'note', 'id']) el[k].value = x[k] || '';
   el.region.value = x.region || 'kr'; el.cat.value = DG_CAT[x.cat] ? x.cat : 'other'; el.qty.value = x.qty || 1;
   el.price.value = +x.price || ''; el.cur.value = dgCur(x); el.bought.checked = !!x.bought || buy; el.paid.checked = !!x.paid;
+  el.ptype.value = TF_PTYPE[x.ptype] ? x.ptype : 'in'; el.rate.value = String(tfRateOf(x));
   dgPhotos = [...(x.photos || [])]; dgTags = [...(x.tags || [])];
   $('#dgFormTitle').textContent = buy && !x.bought ? '買到了！' : '編輯代購'; $('#dgSubmit').textContent = '儲存'; $('#dgDel').hidden = false;
   renderDgPhotos(); dgBoughtUi(); openDgForm(true);
@@ -2559,6 +2570,7 @@ function editDg(id, buy = false) {
 }
 ['input', 'change'].forEach(ev => dgForm.addEventListener(ev, e => {
   if (e.target.name === 'region') dgRegionCur();
+  if (e.target.name === 'cat' && !dgForm.elements.id.value) dgForm.elements.rate.value = e.target.value === 'food' ? '8' : '10';
   dgBoughtUi();
 }));
 $('#dgAdd').addEventListener('click', () => { if (dgForm.elements.id.value) resetDgForm(); openDgForm(true); });
@@ -2698,6 +2710,7 @@ dgForm.addEventListener('submit', e => {
     qty: Math.max(1, Math.round(+f.qty || 1)), note: (f.note || '').trim(), photos: [...dgPhotos], tags: [...dgTags],
     bought: !!f.bought, price: +f.price || 0, cur: f.cur || DG_REGION[f.region]?.cur || base(), at: old?.at || Date.now() };
   if (rec.bought) { rec.boughtAt = old?.boughtAt || Date.now(); rec.paid = !!f.paid; }
+  if (rec.region === 'jp') { rec.ptype = TF_PTYPE[f.ptype] ? f.ptype : 'in'; rec.rate = +f.rate === 8 ? 8 : 10; }
   if (old) { for (const k of Object.keys(old)) if (k !== 'id') delete old[k]; Object.assign(old, rec); }
   else t.daigou.push({ id: uid(), ...rec });
   if (rec.region && dgRegion !== 'all' && dgRegion !== rec.region) dgRegion = rec.region;
@@ -2729,9 +2742,483 @@ $('#dgList').addEventListener('click', e => {
   editDg(id, !!e.target.closest('[data-dgbuy]'));
 });
 
+// ===== 日本退稅對帳：收據照片 + 現金退稅畫面 → 哪些還要申請信用卡退稅、每樣商品退多少、每個人該付多少 =====
+// 收據存在 trip.taxfree（跟著雲端同步）。每張收據：
+//   { id, no 免稅單號, store, date, photos, cashPhotos, method 'card'|'cash', status 'todo'|'applied'|'done',
+//     refund 現金退稅實際退款, fee 現金退稅手續費, total 收據含稅合計, tax 收據上的稅額, lines: [{ id, name, price 含稅小計, qty, rate, dg 對應的代購 id, for 幫誰 }] }
+// 每樣商品：退稅 = 含稅 × 稅率 ÷ (100 + 稅率)；整張收據有實際退稅金額時，依比例分到每一行。
+// 現金退稅的手續費依各行退稅金額比例分攤。朋友要付 = 含稅 − 退稅 + 手續費。
+const TF_PTYPE = { in: '含稅', ex: '未稅', net: '退稅後' };
+const TF_STATUS = { todo: '信用卡待申請', applied: '已申請', done: '已入帳' };
+const tfRateOf = x => +x.rate === 8 || +x.rate === 10 ? +x.rate : x.cat === 'food' ? 8 : 10;
+const yen = n => fmtCur(Math.round(n || 0), 'JPY');
+const toTwd = n => Math.round((n || 0) * rateOf('JPY'));
+const twd = n => money(toTwd(n));
+const tfNo = s => String(s || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+const cashFeeRule = refund => refund > 0 ? Math.max(100, Math.floor(refund / 10)) : 0; // Cash Japan：退稅 10%（無條件捨去），最少 ¥100
+let tfPhotos = [], tfCashShots = [], tfLines = [], tfBusy = false;
+const tfForm = $('#tfForm');
+
+// 把 total 依 weights 比例分成整數（最大餘數法），加總剛好等於 total
+function alloc(weights, total) {
+  total = Math.round(total || 0);
+  const n = weights.length; if (!n) return [];
+  let w = weights.map(v => Math.max(0, +v || 0));
+  let sum = w.reduce((a, b) => a + b, 0);
+  if (!sum) { w = w.map(() => 1); sum = n; }
+  const raw = w.map(v => v / sum * total), out = raw.map(Math.floor);
+  let left = total - out.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+  return out;
+}
+// 代購商品（還沒對到收據）的含稅總價（日幣，數量乘過）與退稅
+function tfFromItem(x) {
+  const cur = dgCur(x), rate = tfRateOf(x);
+  let total = dgSum(x);
+  if (cur !== 'JPY') total = total * rateOf(cur) / (rateOf('JPY') || 1);
+  const ex = (x.ptype === 'ex' || x.ptype === 'net') ? total : total * 100 / (100 + rate);
+  const incl = (x.ptype === 'ex' || x.ptype === 'net') ? Math.round(total * (100 + rate) / 100) : Math.round(total);
+  return { incl, refund: Math.floor(incl - ex + 1e-6), rate };
+}
+function tfReceiptCalc(r) {
+  const ls = r.lines || [];
+  const raw = ls.map(l => { const rt = tfRateOf(l); return (+l.price || 0) * rt / (100 + rt); });
+  const est = Math.floor(raw.reduce((a, b) => a + b, 0));
+  const sum = ls.reduce((s, l) => s + (+l.price || 0), 0);
+  const cash = r.method === 'cash';
+  const target = cash && +r.refund ? +r.refund : +r.tax || est;
+  const ref = alloc(raw, target);
+  const fee = cash ? alloc(ref, +r.fee || 0) : ls.map(() => 0);
+  const warn = [];
+  if (!ls.length) warn.push((r.photos || []).length ? '還沒填品項' : '還沒拍收據');
+  if (ls.length && +r.total && Math.abs(sum - +r.total) > 1) warn.push(`品項加總 ${yen(sum)}，收據合計 ${yen(+r.total)}`);
+  if (ls.length && cash && +r.refund && Math.abs(est - +r.refund) > Math.max(20, +r.refund * .05)) warn.push(`品項算出退稅 ${yen(est)}，實際退 ${yen(+r.refund)}`);
+  return { ref, fee, est, sum, refund: target, feeTotal: cash ? +r.fee || 0 : 0, warn };
+}
+function tfModel() {
+  const t = trip(), rs = t.taxfree || [];
+  const jp = t.daigou.filter(x => x.region === 'jp');
+  const jpIds = new Set(jp.map(x => x.id)), link = new Map(), calc = new Map();
+  rs.forEach(r => { calc.set(r.id, tfReceiptCalc(r)); (r.lines || []).forEach((l, i) => { if (l.dg && jpIds.has(l.dg) && !link.has(l.dg)) link.set(l.dg, { r, l, i }); }); });
+  const items = [];
+  jp.forEach(x => {
+    const m = link.get(x.id);
+    if (m) {
+      const c = calc.get(m.r.id);
+      items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +m.l.qty || +x.qty || 1, incl: +m.l.price || 0, refund: c.ref[m.i], fee: c.fee[m.i], r: m.r });
+    } else if (x.bought || +x.price) {
+      const v = tfFromItem(x);
+      items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +x.qty || 1, incl: v.incl, refund: v.refund, fee: 0, r: null, est: true });
+    }
+  });
+  rs.forEach(r => (r.lines || []).forEach((l, i) => {
+    if (l.dg && link.get(l.dg)?.l === l) return;
+    const c = calc.get(r.id);
+    items.push({ key: l.id, line: l, who: (l.for || '').trim() || '自己', name: l.name || '（未命名品項）', qty: +l.qty || 1, incl: +l.price || 0, refund: c.ref[i], fee: c.fee[i], r });
+  }));
+  items.forEach(it => { it.pay = it.incl - it.refund + it.fee; });
+  const unmatched = jp.filter(x => !link.has(x.id));
+  const cardTodo = rs.filter(r => r.method !== 'cash' && (r.status || 'todo') === 'todo');
+  return { rs, calc, items, unmatched, cardTodo, link };
+}
+
+// --- 退稅頁畫面 ---
+function tfHtml() {
+  const M = tfModel(), { rs, calc, items, unmatched, cardTodo } = M;
+  const rate = trip().rates?.JPY ? `1 JPY = ${rateOf('JPY')} ${base()}` : '還沒設定';
+  if (!rs.length && !items.length) return empty('拍退稅收據，或退稅機的現金退稅畫面<br>AI 會整理出還要申請哪些信用卡退稅、每個人該付多少', 'suitcase');
+  const sumR = xs => xs.reduce((s, r) => s + calc.get(r.id).refund, 0);
+  const cash = rs.filter(r => r.method === 'cash'), applied = rs.filter(r => r.method !== 'cash' && r.status === 'applied'), done = rs.filter(r => r.method !== 'cash' && r.status === 'done');
+  const cashFee = cash.reduce((s, r) => s + (+r.fee || 0), 0);
+  const warnN = rs.filter(r => calc.get(r.id).warn.some(w => !/還沒/.test(w))).length;
+  const noPic = rs.filter(r => !(r.lines || []).length).length;
+  const sum = `<div class="msum tf-sum">
+    <div class="ms-k">TAX REFUND<i>·</i>日本退稅</div>
+    <div class="ms-big">${cardTodo.length ? `信用卡還要申請 ${cardTodo.length} 張` : rs.length ? '信用卡退稅都申請了' : '還沒有收據'}</div>
+    ${cardTodo.length ? `<div class="tf-sub">共 ${yen(sumR(cardTodo))}，出境過海關後用收據上的 QR code 申請</div>` : ''}
+    <div class="ms-grid tf-grid">
+      <div><small>現金實拿 ${cash.length} 張</small><b>${yen(sumR(cash) - cashFee)}</b><small>退 ${sumR(cash).toLocaleString()} − 手續費 ${cashFee.toLocaleString()}</small></div>
+      <div class="${cardTodo.length ? 'hot' : ''}"><small>信用卡待申請 ${cardTodo.length} 張</small><b>${yen(sumR(cardTodo))}</b></div>
+      <div><small>已申請／已入帳 ${applied.length + done.length} 張</small><b>${yen(sumR(applied) + sumR(done))}</b></div>
+    </div>
+    ${warnN || noPic || unmatched.length ? `<div class="tf-warns">${warnN ? `<span>${ic('note')}${warnN} 張收據金額對不上</span>` : ''}${noPic ? `<span>${ic('receipt')}${noPic} 張還沒拍收據</span>` : ''}${unmatched.length ? `<span>${ic('bag')}${unmatched.length} 樣日本代購還沒對到收據</span>` : ''}</div>` : ''}
+  </div>`;
+  const order = [...cardTodo, ...applied, ...done, ...cash];
+  const card = r => {
+    const c = calc.get(r.id), pid = (r.photos || [])[0] || (r.cashPhotos || [])[0];
+    const st = r.method === 'cash' ? '<span class="tf-badge cash">現金已退</span>'
+      : `<button type="button" class="tf-badge ${r.status || 'todo'}" data-tfst title="點一下換狀態">${TF_STATUS[r.status || 'todo']}</button>`;
+    return `<div class="tf-rc ${c.warn.length ? 'warn' : ''}" data-tfr="${r.id}">
+      <span class="tf-pic">${pid ? dgThumb(pid) : ic('receipt')}</span>
+      <div class="tf-main">
+        <div class="tf-t">${esc(r.store || '收據')}${r.no ? `<small>#${esc(r.no)}</small>` : ''}</div>
+        <div class="tf-s">${r.date ? fmtDate(r.date) + '・' : ''}${(r.lines || []).length} 個品項${c.sum ? `・含稅 ${yen(c.sum)}` : ''}</div>
+        ${c.warn.map(w => `<div class="tf-w">${esc(w)}</div>`).join('')}
+      </div>
+      <div class="tf-r"><b>${yen(c.refund)}</b>${r.method === 'cash' && c.feeTotal ? `<small>手續費 ${yen(c.feeTotal)}</small>` : '<small>退稅</small>'}${st}</div>
+    </div>`;
+  };
+  const group = (title, xs, cls = '') => xs.length ? `<div class="dg-store tf-gh ${cls}">${title}<small>${xs.length}</small></div>${xs.map(card).join('')}` : '';
+  const um = unmatched.map(x => {
+    const v = tfFromItem(x);
+    return `<div class="tf-um" data-tfdg="${x.id}">
+      <div class="tf-main"><div class="tf-t">${esc(x.name)}${(+x.qty || 1) > 1 ? ` <small>×${+x.qty}</small>` : ''}</div>
+        <div class="tf-s">幫 ${esc(dgWho(x))}${+x.price ? `・填的是 ${fmtCur(dgSum(x), dgCur(x))}` : '・價格未填'}</div></div>
+      <div class="tf-chips">
+        <button type="button" class="tf-chip" data-tfpt title="點一下換">${TF_PTYPE[x.ptype] || '含稅'}</button>
+        <button type="button" class="tf-chip" data-tfrate title="點一下換">${v.rate}%</button>
+      </div>
+      <div class="tf-r"><b>${+x.price ? yen(v.incl) : '—'}</b><small>${+x.price ? `退 ${yen(v.refund)}（估）` : ''}</small></div>
+    </div>`;
+  }).join('');
+  return sum
+    + `<div class="sec-h tf-h"><h3>收據</h3><span class="muted small">點狀態可以換：待申請 → 已申請 → 已入帳</span></div>`
+    + (rs.length ? group(`${ic('refund')}信用卡待申請`, cardTodo, 'todo') + group(`${ic('clock')}已申請`, applied) + group(`${ic('check')}已入帳`, done, 'done') + group(`${ic('coins')}現金已退`, cash, 'done')
+      : '<p class="muted small tf-none">還沒有收據，按上面「拍退稅收據」</p>')
+    + `<button type="button" class="plan-add tf-manual" id="tfNew">${ic('plus')} 手動新增收據</button>`
+    + (unmatched.length ? `<div class="sec-h tf-h"><h3>還沒對到收據的日本代購</h3></div>
+      <p class="muted small tf-tip">先用你填的價格估算。點「含稅／未稅／退稅後」告訴我你當時填的是哪一種；拍到那張收據後會自動改用收據上的價格。</p>${um}` : '')
+    + `<div class="sec-h tf-h"><h3>每個人的明細</h3><span class="muted small">匯率 ${rate}</span></div>`
+    + tfPeopleHtml(items);
+}
+function tfGroupPeople(items) {
+  const by = {};
+  items.forEach(it => (by[it.who] ||= []).push(it));
+  return Object.entries(by).sort((a, b) => (a[0] === '自己') - (b[0] === '自己') || b[1].reduce((s, x) => s + x.pay, 0) - a[1].reduce((s, x) => s + x.pay, 0));
+}
+function tfPeopleHtml(items) {
+  if (!items.length) return '<p class="muted small tf-none">收據上的品項或日本代購有價格後，這裡就會列出每個人的明細</p>';
+  return tfGroupPeople(items).map(([who, xs]) => {
+    const tot = k => xs.reduce((s, x) => s + x[k], 0);
+    return `<div class="card tf-person" data-tfwho="${esc(who)}">
+      <div class="dgp-top"><span class="dgp-av">${esc([...who][0] || '?')}</span><b>${esc(who)}</b><span class="dgp-due">${yen(tot('pay'))}</span></div>
+      <div class="tf-lines">
+        ${xs.map(x => `<div class="tf-pl">
+          <div class="tf-p1"><span class="tf-nm">${esc(x.name)}${x.qty > 1 ? ` ×${x.qty}` : ''}</span><b>${yen(x.pay)}</b></div>
+          <div class="tf-p2"><span>含稅 ${yen(x.incl)}</span><span class="neg">退稅 −${Math.round(x.refund).toLocaleString()}</span>${x.fee ? `<span class="pos">手續費 +${x.fee.toLocaleString()}</span>` : ''}<span class="tw">≈ ${twd(x.pay)}</span></div>
+          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : TF_STATUS[x.r.status || 'todo']}` : '<em>還沒對到收據，先用你填的價格估算</em>'}</div>
+        </div>`).join('')}
+      </div>
+      <div class="tf-tot">
+        <div><span>含稅合計</span><b>¥${Math.round(tot('incl')).toLocaleString()}</b></div>
+        <div><span>退稅</span><b class="neg">−¥${Math.round(tot('refund')).toLocaleString()}</b></div>
+        <div><span>手續費</span><b class="${tot('fee') ? 'pos' : ''}">${tot('fee') ? '+¥' + tot('fee').toLocaleString() : '—'}</b></div>
+      </div>
+      <div class="tf-twd"><span>應付 <b class="jp">${yen(tot('pay'))}</b></span><b>${twd(tot('pay'))}</b></div>
+      <div class="dgp-act">
+        <button type="button" class="ghost" data-tfcopy>${ic('copy')} 複製明細</button>
+        <button type="button" data-tfimg>${ic('download')} 存成圖片</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function tfPersonData(who) {
+  const xs = tfModel().items.filter(x => x.who === who);
+  const tot = k => xs.reduce((s, x) => s + x[k], 0);
+  return { xs, incl: tot('incl'), refund: tot('refund'), fee: tot('fee'), pay: tot('pay') };
+}
+// 貼到 LINE 用的文字
+function tfPersonText(who) {
+  const d = tfPersonData(who), out = [`${who} 的日本代購明細（扣掉退稅）`, ''];
+  d.xs.forEach(x => {
+    out.push(`・${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}${x.r ? '' : '（估）'}`);
+    out.push(`  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}（≈ ${twd(x.pay)}）`);
+  });
+  out.push('', `合計 ${yen(d.pay)} ≈ ${twd(d.pay)}`);
+  out.push(`（匯率 1 JPY = ${rateOf('JPY')} ${base()}${d.fee ? '；現金退稅的手續費依退稅金額比例分攤' : ''}）`);
+  return out.join('\n');
+}
+// 存成圖片：自己畫在 canvas 上
+function tfPersonImage(who) {
+  const d = tfPersonData(who), W = 1080, P = 64, rowH = 118;
+  const c = document.createElement('canvas'), H = 360 + d.xs.length * rowH + 260;
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim() || '#0e5f5c';
+  const font = (w, px) => `${w} ${px}px -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+  const fit = (s, max) => { s = String(s); while (g.measureText(s).width > max && s.length > 1) s = s.slice(0, -2) + '…'; return s; };
+  g.fillStyle = v('--bg'); g.fillRect(0, 0, W, H);
+  g.fillStyle = v('--navy'); g.fillRect(0, 0, W, 220);
+  g.fillStyle = '#fff'; g.font = font(700, 58); g.fillText(fit(`${who} 的日本代購明細`, W - P * 2), P, 112);
+  g.font = font(400, 32); g.globalAlpha = .85; g.fillText(`扣掉退稅・匯率 1 JPY = ${rateOf('JPY')} ${base()}`, P, 168); g.globalAlpha = 1;
+  let y = 290;
+  g.fillStyle = v('--muted'); g.font = font(600, 28);
+  g.fillText('品名', P, y); g.textAlign = 'right'; g.fillText('應付', W - P, y); g.textAlign = 'left';
+  y += 24;
+  d.xs.forEach(x => {
+    g.fillStyle = v('--line-2'); g.fillRect(P, y, W - P * 2, 2); y += 52;
+    g.fillStyle = v('--ink'); g.font = font(600, 36); g.fillText(fit(`${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}`, W - P * 2 - 300), P, y);
+    g.textAlign = 'right'; g.fillText(yen(x.pay), W - P, y); g.textAlign = 'left';
+    y += 44; g.font = font(400, 27); g.fillStyle = v('--muted');
+    g.fillText(fit(`含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.r ? '' : '（估算）'}`, W - P * 2 - 300), P, y);
+    g.textAlign = 'right'; g.fillText(`≈ ${twd(x.pay)}`, W - P, y); g.textAlign = 'left';
+    y += 22;
+  });
+  y += 30; g.fillStyle = v('--surface-2'); g.beginPath(); g.roundRect?.(P, y, W - P * 2, 170, 28); g.fill();
+  g.fillStyle = v('--ink-2'); g.font = font(500, 32); g.fillText('合計', P + 36, y + 70);
+  g.fillText(yen(d.pay), P + 36, y + 126);
+  g.fillStyle = v('--navy'); g.font = font(800, 64); g.textAlign = 'right'; g.fillText(twd(d.pay), W - P - 36, y + 112); g.textAlign = 'left';
+  c.toBlob(async blob => {
+    const file = new File([blob], `${who}-退稅明細.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: `${who} 的明細` }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('圖片已下載');
+  }, 'image/png');
+}
+
+// --- 收據表單（底部面板） ---
+function openTfForm(open = true) { tfForm.classList.toggle('collapsed', !open); syncSheets(); }
+function tfCandidates(cur) {
+  // 可以對應的日本代購：還沒被其他收據用掉的，加上這張收據已經選的
+  const t = trip(), id = tfForm.elements.id.value, used = new Set();
+  t.taxfree.forEach(r => { if (r.id !== id) (r.lines || []).forEach(l => l.dg && used.add(l.dg)); });
+  tfLines.forEach(l => { if (l.dg && l !== cur) used.add(l.dg); });
+  return t.daigou.filter(x => x.region === 'jp' && (!used.has(x.id) || x.id === cur?.dg));
+}
+function renderTfLines() {
+  const names = [...new Set([...trip().daigou.map(x => (x.for || '').trim()), ...trip().members.map(m => m.name)].filter(Boolean))];
+  $('#tfPeople').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  $('#tfLines').innerHTML = tfLines.length ? tfLines.map((l, i) => {
+    const dg = l.dg && trip().daigou.find(x => x.id === l.dg);
+    return `<div class="tf-line" data-i="${i}">
+      <div class="tf-l1"><input data-k="name" value="${esc(l.name || '')}" placeholder="品名"><button type="button" class="icon" data-tfrm title="刪除這個品項">${ic('x')}</button></div>
+      <div class="tf-l2">
+        <label>含稅<input data-k="price" type="number" min="0" step="1" inputmode="numeric" value="${+l.price || ''}" placeholder="0"></label>
+        <label>數量<input data-k="qty" type="number" min="1" step="1" inputmode="numeric" value="${+l.qty || 1}"></label>
+        <label>稅率<select data-k="rate"><option value="10" ${tfRateOf(l) === 10 ? 'selected' : ''}>10%</option><option value="8" ${tfRateOf(l) === 8 ? 'selected' : ''}>8%</option></select></label>
+      </div>
+      <label class="tf-l3">對應代購<select data-k="dg"><option value="">不是代購清單裡的</option>${tfCandidates(l).map(x => `<option value="${x.id}" ${x.id === l.dg ? 'selected' : ''}>${esc(x.name)}（幫 ${esc(dgWho(x))}）</option>`).join('')}</select></label>
+      ${dg ? `<div class="tf-l4">${l.auto ? `${ic('sparkle')}AI 配對，` : ''}幫 <b>${esc(dgWho(dg))}</b> 買的</div>` : `<label class="tf-l3">幫誰買<input data-k="for" list="tfPeople" value="${esc(l.for || '')}" placeholder="空白＝自己的"></label>`}
+    </div>`;
+  }).join('') : '<p class="muted small">還沒有品項，拍收據讓 AI 讀，或按下面加一個</p>';
+  tfCheckUi();
+}
+function tfDraft() {
+  const f = Object.fromEntries(new FormData(tfForm));
+  return { method: f.method === 'cash' ? 'cash' : 'card', refund: +f.refund || 0, fee: f.fee === '' ? cashFeeRule(+f.refund || 0) : +f.fee || 0, total: +f.total || 0, tax: +f.tax || 0, lines: tfLines, photos: tfPhotos };
+}
+function tfCheckUi() {
+  const el = tfForm.elements, cash = el.method.value === 'cash';
+  $('#tfCashBox').hidden = !cash; $('#tfStatusSeg').hidden = cash;
+  el.fee.placeholder = cash && +el.refund.value ? `自動 ${cashFeeRule(+el.refund.value)}` : '自動';
+  $('#tfFeeHint').textContent = cash ? '手續費空白會用 Cash Japan 的算法：退稅 10%、最少 ¥100' : '信用卡退稅沒有手續費';
+  const d = tfDraft(), c = tfReceiptCalc(d);
+  $('#tfCheck').innerHTML = !tfLines.length ? '' : `<div class="${c.warn.filter(w => !/還沒/.test(w)).length ? 'bad' : 'ok'}">
+    ${ic(c.warn.length ? 'note' : 'check')}<span>品項含稅加總 <b>${yen(c.sum)}</b>${d.total ? `・收據 ${yen(d.total)}` : ''}<br>算出退稅 <b>${yen(c.est)}</b>${cash && d.refund ? `・實際退 ${yen(d.refund)}・手續費 ${yen(d.fee)}` : ''}</span></div>
+    ${c.warn.filter(w => !/還沒/.test(w)).map(w => `<small>${esc(w)}</small>`).join('')}`;
+}
+function renderTfPhotos() {
+  $('#tfPhotoPrev').innerHTML = dgPhotoPrev(tfPhotos, 'tfrm') + tfCashShots.map(id => `<span class="ip-w cashshot">${dgThumb(id)}</span>`).join('');
+  hydratePhotos($('#tfPhotoPrev'));
+  $('#tfAiBtn').hidden = !tfPhotos.length;
+}
+function resetTfForm() {
+  tfForm.reset();
+  const el = tfForm.elements; el.id.value = '';
+  tfPhotos = []; tfCashShots = []; tfLines = [];
+  $('#tfStatus').textContent = ''; $('#tfFormTitle').textContent = '新增退稅收據'; $('#tfSubmit').textContent = '儲存收據'; $('#tfDel').hidden = true;
+  renderTfPhotos(); renderTfLines();
+}
+function editTf(id) {
+  const r = trip().taxfree.find(x => x.id === id); if (!r) return;
+  resetTfForm();
+  const el = tfForm.elements;
+  for (const k of ['id', 'no', 'store', 'date']) el[k].value = r[k] || '';
+  for (const k of ['refund', 'fee', 'total', 'tax']) el[k].value = +r[k] || (k === 'fee' && r.method === 'cash' && r.fee === 0 ? 0 : '');
+  el.method.value = r.method === 'cash' ? 'cash' : 'card'; el.status.value = TF_STATUS[r.status] ? r.status : 'todo';
+  tfPhotos = [...(r.photos || [])]; tfCashShots = [...(r.cashPhotos || [])];
+  tfLines = (r.lines || []).map(l => ({ ...l }));
+  $('#tfFormTitle').textContent = r.store || (r.no ? `收據 #${r.no}` : '退稅收據'); $('#tfDel').hidden = false;
+  if (!(r.photos || []).length) $('#tfStatus').textContent = r.method === 'cash' ? '這筆是從現金退稅畫面來的，加收據照片讓 AI 讀品項' : '';
+  renderTfPhotos(); renderTfLines(); openTfForm(true);
+}
+// 新收據的單號跟已經登記的（例如現金退稅畫面來的）一樣：改成編輯那一筆，品項和照片合在一起
+function tfAdopt(r) {
+  const el = tfForm.elements;
+  el.id.value = r.id; el.method.value = r.method === 'cash' ? 'cash' : 'card'; el.status.value = TF_STATUS[r.status] ? r.status : 'todo';
+  el.refund.value = +r.refund || ''; el.fee.value = r.method === 'cash' ? +r.fee || 0 : '';
+  for (const k of ['store', 'date']) if (!el[k].value && r[k]) el[k].value = r[k];
+  for (const k of ['total', 'tax']) if (!+el[k].value && +r[k]) el[k].value = +r[k];
+  tfCashShots = [...(r.cashPhotos || [])]; tfPhotos = [...new Set([...(r.photos || []), ...tfPhotos])];
+  const have = new Set(tfLines.map(l => l.id));
+  tfLines = [...(r.lines || []).filter(l => !have.has(l.id)).map(l => ({ ...l })), ...tfLines];
+  $('#tfDel').hidden = false;
+  renderTfPhotos(); renderTfLines();
+  return r;
+}
+tfForm.elements.no.addEventListener('change', () => {
+  const el = tfForm.elements, no = tfNo(el.no.value); if (el.id.value || !no) return;
+  const r = trip().taxfree.find(x => tfNo(x.no) === no); if (!r) return;
+  tfAdopt(r);
+  $('#tfStatus').textContent = `#${r.no} 已經登記過${r.method === 'cash' ? `（現金已退 ${yen(r.refund)}）` : ''}，會合併在同一筆`;
+});
+const tfDate = s => {
+  s = String(s || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec(s); if (!m) return '';
+  const y = (trip().start || todayStr()).slice(0, 4);
+  return `${y}-${pad(+m[1])}-${pad(+m[2])}`;
+};
+// 收據品項 ↔ 代購清單：比品名（兩兩字元重疊）和價格
+const tfNorm = s => String(s || '').toLowerCase().replace(/[\s\u3000（）()「」【】\[\]・･.,，、\-ー_/]/g, '');
+function tfSim(a, b) {
+  a = tfNorm(a); b = tfNorm(b); if (!a || !b) return 0;
+  if (a.includes(b) || b.includes(a)) return 1;
+  const bi = s => { const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+  const A = bi(a), B = bi(b); let n = 0;
+  A.forEach((v, k) => { n += Math.min(v, B.get(k) || 0); });
+  return 2 * n / Math.max(1, a.length - 1 + b.length - 1);
+}
+function tfAutoMatch() {
+  tfLines.forEach(l => {
+    if (l.dg) return;
+    let best = null, bs = 0;
+    tfCandidates(l).forEach(x => {
+      let sc = tfSim(l.name, x.name);
+      const v = +x.price ? tfFromItem(x) : null;
+      if (v && +l.price && Math.abs(v.incl - +l.price) <= Math.max(2, +l.price * .02)) sc += .35;
+      if (sc > bs) { bs = sc; best = x; }
+    });
+    if (best && bs >= .45) { l.dg = best.id; l.auto = true; }
+  });
+}
+async function tfReadReceipt() {
+  if (!tfPhotos.length || tfBusy) return;
+  const st = $('#tfStatus'), btn = $('#tfAiBtn'); tfBusy = true; btn.disabled = true;
+  st.textContent = 'AI 讀收據中…（約 10–20 秒）';
+  try {
+    const o = await dgAi('tf-receipt', tfPhotos);
+    if (!o || !Array.isArray(o.lines)) throw new Error('old');
+    const el = tfForm.elements;
+    if (o.no && !el.no.value) el.no.value = o.no;
+    if (o.store && !el.store.value) el.store.value = o.store;
+    if (tfDate(o.date) && !el.date.value) el.date.value = tfDate(o.date);
+    if (+o.total) el.total.value = +o.total;
+    if (+o.tax) el.tax.value = +o.tax;
+    // 這張單號已經從現金退稅畫面登記過：直接合併進那一筆
+    const same = !el.id.value && tfNo(el.no.value) && trip().taxfree.find(r => tfNo(r.no) === tfNo(el.no.value));
+    if (same) tfAdopt(same);
+    if (!tfLines.some(l => l.name || +l.price)) tfLines = o.lines.map(l => ({ id: uid(), name: l.name, price: +l.price || 0, qty: +l.qty || 1, rate: +l.rate === 8 ? 8 : 10 }));
+    tfAutoMatch();
+    const n = tfLines.filter(l => l.dg).length;
+    st.textContent = `AI 讀到 ${o.lines.length} 個品項${n ? `，${n} 個對到代購清單` : ''}${same ? `；這張 #${same.no} 已經在現金退稅登記過，會合併` : ''}。確認一下再儲存`;
+    renderTfPhotos(); renderTfLines();
+  } catch (e) {
+    st.textContent = /bad 400|old/.test(e.message) ? '收據辨識要先部署新版雲端函式（firebase deploy --only functions），現在可以先手動填' : dgAiErr(e).replace('「用 AI 重新辨識」', '「用 AI 重新讀收據」');
+  } finally { tfBusy = false; btn.disabled = false; }
+}
+// 現金退稅畫面：每一筆表單號碼對到收據；對不到就先建一筆「還沒拍收據」
+async function tfReadCash(pids) {
+  toast('AI 讀現金退稅畫面中…（約 10–20 秒）', '', null, 20000);
+  try {
+    const o = await dgAi('tf-cash', pids);
+    if (!o || !Array.isArray(o.forms)) throw new Error('old');
+    if (!o.forms.length) return toast('畫面上看不出退稅表單，請拍清楚一點');
+    const t = trip(); let hit = 0, add = 0;
+    o.forms.forEach(fm => {
+      const no = tfNo(fm.no); if (!no && !+fm.refund) return;
+      let r = no && t.taxfree.find(x => tfNo(x.no) === no);
+      if (r) hit++; else { r = { id: uid(), no, store: fm.store || '', date: tfDate(fm.date), photos: [], lines: [], at: Date.now() }; t.taxfree.push(r); add++; }
+      r.method = 'cash'; r.refund = +fm.refund || 0; r.fee = +fm.fee >= 0 && fm.fee !== '' ? +fm.fee : cashFeeRule(r.refund);
+      if (!r.date) r.date = tfDate(fm.date);
+      if (!r.store && fm.store) r.store = fm.store;
+      r.cashPhotos = [...new Set([...(r.cashPhotos || []), ...pids])];
+    });
+    save(); render();
+    const chk = +o.refund && Math.abs(o.forms.reduce((s, f) => s + (+f.refund || 0), 0) - +o.refund) > 1 ? '；畫面合計跟各筆加總對不上，請檢查' : '';
+    toast(`現金退稅 ${hit + add} 筆：${hit} 筆對到收據${add ? `，${add} 筆還沒拍收據` : ''}${chk}`, '', null, 7000);
+  } catch (e) {
+    toast(/bad 400|old/.test(e.message) ? '要先部署新版雲端函式（firebase deploy --only functions）才能讀現金退稅畫面，也可以在收據裡手動填' : dgAiErr(e), '', null, 7000);
+  }
+}
+$('#tfReceiptIn').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  resetTfForm(); openTfForm(true);
+  if (await dgUpload(files, tfPhotos, $('#tfStatus'), 3)) { renderTfPhotos(); tfReadReceipt(); }
+});
+$('#tfPhotoAdd').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length && await dgUpload(files, tfPhotos, $('#tfStatus'), 3)) { renderTfPhotos(); if (!tfLines.length) tfReadReceipt(); }
+});
+$('#tfCashIn').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  const pids = [];
+  for (const f of files.slice(0, 3)) { try { pids.push(await uploadPhoto(f)); } catch { toast('照片上傳失敗，請確認網路後再試'); } }
+  if (pids.length) tfReadCash(pids);
+});
+$('#tfAiBtn').addEventListener('click', () => { tfLines = []; tfReadReceipt(); });
+$('#tfAddLine').addEventListener('click', () => { tfLines.push({ id: uid(), name: '', price: 0, qty: 1, rate: 10 }); renderTfLines(); $$('#tfLines .tf-line input[data-k=name]').pop()?.focus(); });
+['input', 'change'].forEach(ev => tfForm.addEventListener(ev, e => {
+  const row = e.target.closest('.tf-line');
+  if (row && e.target.dataset.k) {
+    const l = tfLines[+row.dataset.i], k = e.target.dataset.k;
+    l[k] = ['price', 'qty', 'rate'].includes(k) ? +e.target.value || 0 : e.target.value;
+    if (k === 'dg') { delete l.auto; if (ev === 'change') return renderTfLines(); }
+  }
+  tfCheckUi();
+}));
+tfForm.addEventListener('click', e => {
+  const rm = e.target.closest('[data-tfrm]');
+  if (rm && rm.closest('.tf-line')) { tfLines.splice(+rm.closest('.tf-line').dataset.i, 1); return renderTfLines(); }
+  const p = e.target.closest('[data-tfrm]')?.dataset.tfrm;
+  if (p != null) { tfPhotos.splice(+p, 1); return renderTfPhotos(); }
+  if (e.target.closest('.iph')) return openLightbox(e.target.closest('.iph').dataset.pid);
+});
+$('#tfDel').addEventListener('click', () => {
+  const id = tfForm.elements.id.value, r = trip().taxfree.find(x => x.id === id); if (!r) return;
+  resetTfForm(); openTfForm(false);
+  removeWithUndo('taxfree', id, r.store || `#${r.no}` || '收據');
+});
+tfForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(tfForm)), t = trip();
+  let old = f.id ? t.taxfree.find(x => x.id === f.id) : null;
+  if (!old && tfNo(f.no)) { const same = t.taxfree.find(x => tfNo(x.no) === tfNo(f.no)); if (same) { tfAdopt(same); return tfForm.requestSubmit(); } } // 同一張單號就合併
+  const lines = tfLines.filter(l => (l.name || '').trim() || +l.price).map(l => {
+    const o = { id: l.id || uid(), name: (l.name || '').trim(), price: Math.round(+l.price || 0), qty: Math.max(1, Math.round(+l.qty || 1)), rate: +l.rate === 8 ? 8 : 10 };
+    if (l.dg) o.dg = l.dg; else if ((l.for || '').trim()) o.for = l.for.trim();
+    return o;
+  });
+  if (!lines.length && !tfPhotos.length && !tfCashShots.length && !f.no && !+f.refund) return toast('請拍收據，或至少填單號／品項');
+  const cash = f.method === 'cash';
+  const rec = { no: (f.no || '').trim(), store: (f.store || '').trim(), date: f.date || '', photos: [...tfPhotos], cashPhotos: [...new Set([...(old?.cashPhotos || []), ...tfCashShots])],
+    method: cash ? 'cash' : 'card', total: +f.total || 0, tax: +f.tax || 0, lines, at: old?.at || Date.now() };
+  if (cash) { rec.refund = +f.refund || 0; rec.fee = f.fee === '' ? cashFeeRule(rec.refund) : +f.fee || 0; }
+  else rec.status = TF_STATUS[f.status] ? f.status : 'todo';
+  if (old) { for (const k of Object.keys(old)) if (k !== 'id') delete old[k]; Object.assign(old, rec); }
+  else t.taxfree.push({ id: uid(), ...rec });
+  // 收據上有的代購 = 已經買到了
+  lines.forEach(l => { const x = l.dg && t.daigou.find(y => y.id === l.dg); if (x && !x.bought) { x.bought = true; x.boughtAt = Date.now(); } });
+  save(); resetTfForm(); openTfForm(false); render();
+  toast(`${old ? '已更新' : '已加入'}收據${rec.no ? ` #${esc(rec.no)}` : ''}`);
+});
+// 退稅頁上的操作
+$('#dgList').addEventListener('click', e => {
+  if (dgView !== 'tax') return;
+  const t = trip();
+  if (e.target.closest('#tfNew')) { resetTfForm(); return openTfForm(true); }
+  const who = e.target.closest('.tf-person')?.dataset.tfwho;
+  if (who != null && e.target.closest('[data-tfcopy]')) return copyText(tfPersonText(who), `已複製 ${esc(who)} 的明細`);
+  if (who != null && e.target.closest('[data-tfimg]')) return tfPersonImage(who);
+  const rid = e.target.closest('[data-tfr]')?.dataset.tfr;
+  if (rid && e.target.closest('[data-tfst]')) {
+    const r = t.taxfree.find(x => x.id === rid), seq = ['todo', 'applied', 'done'], prev = r.status || 'todo';
+    r.status = seq[(seq.indexOf(prev) + 1) % 3]; save(); render(); navigator.vibrate?.(10);
+    return toast(`#${esc(r.no || '')} 改成「${TF_STATUS[r.status]}」`, '復原', () => { r.status = prev; save(); render(); });
+  }
+  if (rid) return editTf(rid);
+  const did = e.target.closest('[data-tfdg]')?.dataset.tfdg, x = did && t.daigou.find(y => y.id === did);
+  if (x && e.target.closest('[data-tfpt]')) { const seq = ['in', 'ex', 'net']; x.ptype = seq[(seq.indexOf(x.ptype || 'in') + 1) % 3]; save(); return render(); }
+  if (x && e.target.closest('[data-tfrate]')) { x.rate = tfRateOf(x) === 10 ? 8 : 10; save(); return render(); }
+  if (x) editDg(x.id);
+});
+
 resetForms();
 resetInfoForm();
 resetDgForm();
+resetTfForm();
 openInfoForm(false);
 openPlanForm(false);
 cloudInit();
@@ -2739,7 +3226,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261219003056';
+const APP_VERSION = '20261225233453';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

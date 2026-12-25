@@ -1,4 +1,4 @@
-// 照片辨識：把旅伴上傳的照片交給 Claude 看。kind=info（資訊分頁）、dg-item（代購商品）、dg-tag（價格牌）。
+// 照片辨識：把旅伴上傳的照片交給 Claude 看。kind=info（資訊分頁）、dg-item（代購商品）、dg-tag（價格牌）、tf-receipt（免稅收據）、tf-cash（現金退稅畫面）。
 // 金鑰只放在雲端 secret（ANTHROPIC_API_KEY），不會出現在網頁裡。
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -40,6 +40,22 @@ const DG_TAG_PROMPT = `這是在韓國或日本商店拍的價格牌、貨架標
 - cur：KRW、JPY 或 TWD；看貨幣符號或文字（원、₩ 是 KRW，円、¥ 是 JPY），看不出填 ""。
 - name：標籤上的商品名，韓文日文保留原文，後面括號附繁體中文；看不出填 ""。
 - note：稅前稅後、折扣條件、買幾送幾等，繁體中文，最多 40 字，沒有填 ""。`;
+// 日本退稅：免稅收據 → 單號、店名、日期、每一行含稅價
+const TF_RECEIPT_PROMPT = `這是在日本購物的免稅收據（好幾張照片可能是同一張收據的不同段）。請讀出內容，只回傳一個 JSON 物件，不要加任何其他文字：
+{"no":"","store":"","date":"","total":0,"tax":0,"lines":[{"name":"","price":0,"qty":1,"rate":10}]}
+- no：免稅表單號碼（免税書類番号、免税伝票番号、Tax-free form No. 之類，只留數字和英文字母）；看不出填 ""。不要拿收銀機的交易序號或電話號碼充數。
+- store：店名，原文後面括號附繁體中文，例如「マツモトキヨシ（松本清）」；看不出填 ""。
+- date：購買日期 YYYY-MM-DD；看不出年份就填 MM-DD；看不出填 ""。
+- total：收據的含稅合計金額（數字，不要逗號）；看不出填 0。
+- tax：收據上寫的消費稅額或免稅退款額合計；沒寫填 0。
+- lines：每個商品一筆，最多 40 筆。name 用收據上的原文，後面括號附繁體中文（看得懂才附）；price 是這一行的含稅小計（數量已經乘進去）；收據只列稅前金額時，乘上稅率換成含稅並四捨五入；qty 數量；rate 稅率只能是 10 或 8（食品飲料、有「軽」或 ※ 標記的通常是 8，其他 10）。折扣或優惠券要扣在對應商品的 price 裡，不要另外列一行；袋子、合計、稅額這些不是商品的行不要列。`;
+
+// 日本退稅：退稅機（Cash Japan 等）現金退稅畫面 → 每一張表單的單號、退款、手續費
+const TF_CASH_PROMPT = `這些照片是日本退稅機（例如 Cash Japan）或退稅櫃台的畫面或單據，列出已經用現金退稅的免稅表單。請讀出每一筆，只回傳一個 JSON 物件，不要加任何其他文字：
+{"forms":[{"no":"","store":"","date":"","refund":0,"fee":0}],"refund":0,"fee":0,"paid":0}
+- 每張表單一筆，最多 40 筆。畫面捲動拍了好幾張時，同一個表單號碼只列一次；被切到看不清楚的那一筆用其他照片裡清楚的。
+- no：表單號碼（# 後面的數字）。store：每一筆上寫的店名或標籤（例如 J&J）。date：MM-DD（例如 12月21日 填 12-21）。refund：那一筆的退款金額。fee：那一筆的手續費。數字都不要逗號。
+- refund、fee、paid：畫面下方的退款金額合計、手續費合計、實際支付金額；沒有就填 0。`;
 const DG_CATS = ['beauty', 'drug', 'food', 'fashion', 'tech', 'home', 'other'];
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 
@@ -69,10 +85,33 @@ function parseDgTag(text) {
   const price = Math.max(0, +String(o.price ?? 0).replace(/[^\d.]/g, '') || 0);
   return { name: str(o.name, 80), price, cur: ['KRW', 'JPY', 'TWD'].includes(o.cur) ? o.cur : '', note: str(o.note, 80) };
 }
+const num = v => Math.max(0, Math.round(+String(v ?? 0).replace(/[^\d.]/g, '') || 0));
+const fno = v => str(v, 30).replace(/[^0-9A-Za-z]/g, '');
+function parseTfReceipt(text) {
+  const o = parseJson(text);
+  if (!o || !Array.isArray(o.lines)) return null;
+  return {
+    no: fno(o.no), store: str(o.store, 60), date: str(o.date, 10), total: num(o.total), tax: num(o.tax),
+    lines: o.lines.slice(0, 40).map(l => ({ name: str(l?.name, 80), price: num(l?.price), qty: Math.min(99, Math.max(1, Math.round(+l?.qty || 1))), rate: +l?.rate === 8 ? 8 : 10 }))
+      .filter(l => l.name || l.price),
+  };
+}
+function parseTfCash(text) {
+  const o = parseJson(text);
+  if (!o || !Array.isArray(o.forms)) return null;
+  const seen = new Set();
+  return {
+    forms: o.forms.slice(0, 40).map(f => ({ no: fno(f?.no), store: str(f?.store, 40), date: str(f?.date, 10), refund: num(f?.refund), fee: num(f?.fee) }))
+      .filter(f => (f.no || f.refund) && !(f.no && seen.has(f.no)) && (seen.add(f.no), true)),
+    refund: num(o.refund), fee: num(o.fee), paid: num(o.paid),
+  };
+}
 const KINDS = {
   info: { prompt: PROMPT, parse: t => parseResult(t) },
   'dg-item': { prompt: DG_ITEM_PROMPT, parse: parseDgItems },
   'dg-tag': { prompt: DG_TAG_PROMPT, parse: parseDgTag },
+  'tf-receipt': { prompt: TF_RECEIPT_PROMPT, parse: parseTfReceipt, tokens: 4000 },
+  'tf-cash': { prompt: TF_CASH_PROMPT, parse: parseTfCash, tokens: 3000 },
 };
 
 function parseResult(text) {
@@ -123,7 +162,7 @@ exports.recognize = onRequest(
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': KEY.value(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, max_tokens: 2000, output_config: { effort: 'low' }, messages: [{ role: 'user', content }] }),
+        body: JSON.stringify({ model: MODEL, max_tokens: K.tokens || 2000, output_config: { effort: 'low' }, messages: [{ role: 'user', content }] }),
       });
       if (!r.ok) {
         const t = (await r.text()).slice(0, 300);
@@ -143,3 +182,5 @@ exports.recognize = onRequest(
 exports._parseResult = parseResult;
 exports._parseDgItems = parseDgItems;
 exports._parseDgTag = parseDgTag;
+exports._parseTfReceipt = parseTfReceipt;
+exports._parseTfCash = parseTfCash;
