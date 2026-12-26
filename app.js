@@ -2748,7 +2748,7 @@ $('#dgList').addEventListener('click', e => {
 //     refund 現金退稅實際退款, fee 現金退稅手續費, total 收據含稅合計, tax 收據上的稅額, lines: [{ id, name, price 含稅小計, qty, rate, dg 對應的代購 id, for 幫誰 }] }
 // 每樣商品：退稅 = 含稅 × 稅率 ÷ (100 + 稅率)；整張收據有實際退稅金額時，依比例分到每一行。
 // 現金退稅的手續費依各行退稅金額比例分攤。朋友要付 = 含稅 − 退稅 + 手續費。
-const TF_PTYPE = { in: '含稅', ex: '未稅', net: '退稅後' };
+const TF_PTYPE = { in: '含稅', ex: '未稅', net: '退稅後', none: '沒退稅' };
 const TF_STATUS = { todo: '信用卡待申請', applied: '已申請', done: '已入帳' };
 const tfRateOf = x => +x.rate === 8 || +x.rate === 10 ? +x.rate : x.cat === 'food' ? 8 : 10;
 const yen = n => fmtCur(Math.round(n || 0), 'JPY');
@@ -2776,6 +2776,7 @@ function tfFromItem(x) {
   const cur = dgCur(x), rate = tfRateOf(x);
   let total = dgSum(x);
   if (cur !== 'JPY') total = total * rateOf(cur) / (rateOf('JPY') || 1);
+  if (x.ptype === 'none') return { incl: Math.round(total), refund: 0, rate, none: true }; // 沒辦免稅（例如機場免稅店、小店、超市）
   const ex = (x.ptype === 'ex' || x.ptype === 'net') ? total : total * 100 / (100 + rate);
   const incl = (x.ptype === 'ex' || x.ptype === 'net') ? Math.round(total * (100 + rate) / 100) : Math.round(total);
   return { incl, refund: Math.floor(incl - ex + 1e-6), rate };
@@ -2792,8 +2793,10 @@ function tfReceiptCalc(r) {
   const warn = [];
   if (!ls.length) warn.push((r.photos || []).length ? '還沒填品項' : '還沒拍收據');
   if (ls.length && +r.total && Math.abs(sum - +r.total) > 1) warn.push(`品項加總 ${yen(sum)}，收據合計 ${yen(+r.total)}`);
-  if (ls.length && cash && +r.refund && Math.abs(est - +r.refund) > Math.max(20, +r.refund * .05)) warn.push(`品項算出退稅 ${yen(est)}，實際退 ${yen(+r.refund)}`);
-  return { ref, fee, est, sum, refund: target, feeTotal: cash ? +r.fee || 0 : 0, warn };
+  // 店家（退稅公司）會先扣一點，實際退款常比收據稅額少 3–15%，這不算錯
+  const base = +r.tax || est, cut = cash && +r.refund && base ? base - +r.refund : 0;
+  if (ls.length && cash && +r.refund && base && (+r.refund > base + 2 || +r.refund < base * .8)) warn.push(`收據稅額 ${yen(base)}，實際退 ${yen(+r.refund)}，差太多請檢查`);
+  return { ref, fee, est, sum, refund: target, feeTotal: cash ? +r.fee || 0 : 0, warn, base, cut: cut > 0 ? cut : 0 };
 }
 function tfModel() {
   const t = trip(), rs = t.taxfree || [];
@@ -2808,7 +2811,7 @@ function tfModel() {
       items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +m.l.qty || +x.qty || 1, incl: +m.l.price || 0, refund: c.ref[m.i], fee: c.fee[m.i], r: m.r });
     } else if (x.bought || +x.price) {
       const v = tfFromItem(x);
-      items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +x.qty || 1, incl: v.incl, refund: v.refund, fee: 0, r: null, est: true });
+      items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +x.qty || 1, incl: v.incl, refund: v.refund, fee: 0, r: null, est: !v.none, none: v.none });
     }
   });
   rs.forEach(r => (r.lines || []).forEach((l, i) => {
@@ -2817,14 +2820,15 @@ function tfModel() {
     items.push({ key: l.id, line: l, who: (l.for || '').trim() || '自己', name: l.name || '（未命名品項）', qty: +l.qty || 1, incl: +l.price || 0, refund: c.ref[i], fee: c.fee[i], r });
   }));
   items.forEach(it => { it.pay = it.incl - it.refund + it.fee; });
-  const unmatched = jp.filter(x => !link.has(x.id));
+  const unmatched = jp.filter(x => !link.has(x.id) && x.ptype !== 'none' && (x.bought || +x.price));
+  const noRefund = jp.filter(x => !link.has(x.id) && x.ptype === 'none' && (x.bought || +x.price));
   const cardTodo = rs.filter(r => r.method !== 'cash' && (r.status || 'todo') === 'todo');
-  return { rs, calc, items, unmatched, cardTodo, link };
+  return { rs, calc, items, unmatched, noRefund, cardTodo, link };
 }
 
 // --- 退稅頁畫面 ---
 function tfHtml() {
-  const M = tfModel(), { rs, calc, items, unmatched, cardTodo } = M;
+  const M = tfModel(), { rs, calc, items, unmatched, noRefund, cardTodo } = M;
   const rate = trip().rates?.JPY ? `1 JPY = ${rateOf('JPY')} ${base()}` : '還沒設定';
   if (!rs.length && !items.length) return empty('拍退稅收據，或退稅機的現金退稅畫面<br>AI 會整理出還要申請哪些信用卡退稅、每個人該付多少', 'suitcase');
   const sumR = xs => xs.reduce((s, r) => s + calc.get(r.id).refund, 0);
@@ -2834,7 +2838,7 @@ function tfHtml() {
   const noPic = rs.filter(r => !(r.lines || []).length).length;
   const sum = `<div class="msum tf-sum">
     <div class="ms-k">TAX REFUND<i>·</i>日本退稅</div>
-    <div class="ms-big">${cardTodo.length ? `信用卡還要申請 ${cardTodo.length} 張` : rs.length ? '信用卡退稅都申請了' : '還沒有收據'}</div>
+    <div class="ms-big">${cardTodo.length ? `信用卡還要申請 ${cardTodo.length} 張` : !rs.length ? '還沒有收據' : rs.every(r => r.method === 'cash') ? '全部現金退好了' : '信用卡退稅都申請了'}</div>
     ${cardTodo.length ? `<div class="tf-sub">共 ${yen(sumR(cardTodo))}，出境過海關後用收據上的 QR code 申請</div>` : ''}
     <div class="ms-grid tf-grid">
       <div><small>現金實拿 ${cash.length} 張</small><b>${yen(sumR(cash) - cashFee)}</b><small>退 ${sumR(cash).toLocaleString()} − 手續費 ${cashFee.toLocaleString()}</small></div>
@@ -2852,7 +2856,7 @@ function tfHtml() {
       <span class="tf-pic">${pid ? dgThumb(pid) : ic('receipt')}</span>
       <div class="tf-main">
         <div class="tf-t">${esc(r.store || '收據')}${r.no ? `<small>#${esc(r.no)}</small>` : ''}</div>
-        <div class="tf-s">${r.date ? fmtDate(r.date) + '・' : ''}${(r.lines || []).length} 個品項${c.sum ? `・含稅 ${yen(c.sum)}` : ''}</div>
+        <div class="tf-s">${r.date ? fmtDate(r.date) + '・' : ''}${(r.lines || []).length} 個品項${c.sum ? `・含稅 ${yen(c.sum)}` : ''}${c.cut ? `・收據稅額 ${yen(c.base)}，店家先扣 ${yen(c.cut)}` : ''}</div>
         ${c.warn.map(w => `<div class="tf-w">${esc(w)}</div>`).join('')}
       </div>
       <div class="tf-r"><b>${yen(c.refund)}</b>${r.method === 'cash' && c.feeTotal ? `<small>手續費 ${yen(c.feeTotal)}</small>` : '<small>退稅</small>'}${st}</div>
@@ -2868,16 +2872,22 @@ function tfHtml() {
         <button type="button" class="tf-chip" data-tfpt title="點一下換">${TF_PTYPE[x.ptype] || '含稅'}</button>
         <button type="button" class="tf-chip" data-tfrate title="點一下換">${v.rate}%</button>
       </div>
-      <div class="tf-r"><b>${+x.price ? yen(v.incl) : '—'}</b><small>${+x.price ? `退 ${yen(v.refund)}（估）` : ''}</small></div>
+      <div class="tf-r"><b>${+x.price ? yen(v.incl) : '—'}</b><small>${!+x.price ? '' : v.none ? '不退稅' : `退 ${yen(v.refund)}（估）`}</small></div>
     </div>`;
   }).join('');
+  const nr = noRefund.map(x => `<div class="tf-um none" data-tfdg="${x.id}">
+      <div class="tf-main"><div class="tf-t">${esc(x.name)}${(+x.qty || 1) > 1 ? ` <small>×${+x.qty}</small>` : ''}</div><div class="tf-s">幫 ${esc(dgWho(x))}</div></div>
+      <div class="tf-chips"><button type="button" class="tf-chip" data-tfpt title="點一下換">沒退稅</button></div>
+      <div class="tf-r"><b>${yen(tfFromItem(x).incl)}</b></div>
+    </div>`).join('');
   return sum
     + `<div class="sec-h tf-h"><h3>收據</h3><span class="muted small">點狀態可以換：待申請 → 已申請 → 已入帳</span></div>`
     + (rs.length ? group(`${ic('refund')}信用卡待申請`, cardTodo, 'todo') + group(`${ic('clock')}已申請`, applied) + group(`${ic('check')}已入帳`, done, 'done') + group(`${ic('coins')}現金已退`, cash, 'done')
       : '<p class="muted small tf-none">還沒有收據，按上面「拍退稅收據」</p>')
     + `<button type="button" class="plan-add tf-manual" id="tfNew">${ic('plus')} 手動新增收據</button>`
     + (unmatched.length ? `<div class="sec-h tf-h"><h3>還沒對到收據的日本代購</h3></div>
-      <p class="muted small tf-tip">先用你填的價格估算。點「含稅／未稅／退稅後」告訴我你當時填的是哪一種；拍到那張收據後會自動改用收據上的價格。</p>${um}` : '')
+      <p class="muted small tf-tip">先用你填的價格估算。點標籤告訴我你當時填的是「含稅／未稅／退稅後」，沒辦免稅的（機場免稅店、小店、超市）選「沒退稅」。拍到那張收據後會自動改用收據上的價格。</p>${um}` : '')
+    + (noRefund.length ? `<div class="sec-h tf-h"><h3>沒有退稅的日本代購</h3></div>${nr}` : '')
     + `<div class="sec-h tf-h"><h3>每個人的明細</h3><span class="muted small">匯率 ${rate}</span></div>`
     + tfPeopleHtml(items);
 }
@@ -2896,7 +2906,7 @@ function tfPeopleHtml(items) {
         ${xs.map(x => `<div class="tf-pl">
           <div class="tf-p1"><span class="tf-nm">${esc(x.name)}${x.qty > 1 ? ` ×${x.qty}` : ''}</span><b>${yen(x.pay)}</b></div>
           <div class="tf-p2"><span>含稅 ${yen(x.incl)}</span><span class="neg">退稅 −${Math.round(x.refund).toLocaleString()}</span>${x.fee ? `<span class="pos">手續費 +${x.fee.toLocaleString()}</span>` : ''}<span class="tw">≈ ${twd(x.pay)}</span></div>
-          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : TF_STATUS[x.r.status || 'todo']}` : '<em>還沒對到收據，先用你填的價格估算</em>'}</div>
+          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : TF_STATUS[x.r.status || 'todo']}` : (x.none ? '沒有退稅，照你填的價格' : '<em>還沒對到收據，先用你填的價格估算</em>')}</div>
         </div>`).join('')}
       </div>
       <div class="tf-tot">
@@ -2921,8 +2931,8 @@ function tfPersonData(who) {
 function tfPersonText(who) {
   const d = tfPersonData(who), out = [`${who} 的日本代購明細（扣掉退稅）`, ''];
   d.xs.forEach(x => {
-    out.push(`・${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}${x.r ? '' : '（估）'}`);
-    out.push(`  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}（≈ ${twd(x.pay)}）`);
+    out.push(`・${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}${x.est ? '（估）' : ''}`);
+    out.push(x.none ? `  ${yen(x.pay)}（沒有退稅，≈ ${twd(x.pay)}）` : `  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}（≈ ${twd(x.pay)}）`);
   });
   out.push('', `合計 ${yen(d.pay)} ≈ ${twd(d.pay)}`);
   out.push(`（匯率 1 JPY = ${rateOf('JPY')} ${base()}${d.fee ? '；現金退稅的手續費依退稅金額比例分攤' : ''}）`);
@@ -2949,7 +2959,7 @@ function tfPersonImage(who) {
     g.fillStyle = v('--ink'); g.font = font(600, 36); g.fillText(fit(`${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}`, W - P * 2 - 300), P, y);
     g.textAlign = 'right'; g.fillText(yen(x.pay), W - P, y); g.textAlign = 'left';
     y += 44; g.font = font(400, 27); g.fillStyle = v('--muted');
-    g.fillText(fit(`含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.r ? '' : '（估算）'}`, W - P * 2 - 300), P, y);
+    g.fillText(fit(`含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.est ? '（估算）' : ''}${x.none ? '（沒有退稅）' : ''}`, W - P * 2 - 300), P, y);
     g.textAlign = 'right'; g.fillText(`≈ ${twd(x.pay)}`, W - P, y); g.textAlign = 'left';
     y += 22;
   });
@@ -3096,9 +3106,18 @@ async function tfReadReceipt() {
     if (+o.total) el.total.value = +o.total;
     if (+o.tax) el.tax.value = +o.tax;
     // 這張單號已經從現金退稅畫面登記過：直接合併進那一筆
-    const same = !el.id.value && tfNo(el.no.value) && trip().taxfree.find(r => tfNo(r.no) === tfNo(el.no.value));
+    let same = !el.id.value && tfNo(el.no.value) && trip().taxfree.find(r => tfNo(r.no) === tfNo(el.no.value));
+    if (!same && !el.id.value) { // 現金退稅畫面先登記過、還沒拍收據的那一筆：用日期和金額配
+      const base = +o.tax || Math.floor(o.lines.reduce((s, l) => s + (+l.price || 0) * (+l.rate === 8 ? 8 : 10) / (+l.rate === 8 ? 108 : 110), 0));
+      same = tfBestByAmount(trip().taxfree.filter(r => !(r.lines || []).length && r.method === 'cash'), el.date.value, r => +r.refund, () => base) || null;
+    }
     if (same) tfAdopt(same);
-    if (!tfLines.some(l => l.name || +l.price)) tfLines = o.lines.map(l => ({ id: uid(), name: l.name, price: +l.price || 0, qty: +l.qty || 1, rate: +l.rate === 8 ? 8 : 10 }));
+    if (!tfLines.some(l => l.name || +l.price)) {
+      tfLines = o.lines.map(l => ({ id: uid(), name: l.name, price: +l.price || 0, qty: +l.qty || 1, rate: +l.rate === 8 ? 8 : 10 }));
+      // AI 有時把「單價」當成小計：加總對不上收據合計，而把數量乘進去剛好對上，就自動修正
+      const sum = tfLines.reduce((a, l) => a + l.price, 0), fixed = tfLines.reduce((a, l) => a + l.price * (l.qty > 1 ? l.qty : 1), 0);
+      if (+o.total && Math.abs(sum - +o.total) > 2 && Math.abs(fixed - +o.total) <= 2) tfLines.forEach(l => { if (l.qty > 1) l.price *= l.qty; });
+    }
     tfAutoMatch();
     const n = tfLines.filter(l => l.dg).length;
     st.textContent = `AI 讀到 ${o.lines.length} 個品項${n ? `，${n} 個對到代購清單` : ''}${same ? `；這張 #${same.no} 已經在現金退稅登記過，會合併` : ''}。確認一下再儲存`;
@@ -3106,6 +3125,17 @@ async function tfReadReceipt() {
   } catch (e) {
     st.textContent = /bad 400|old/.test(e.message) ? '收據辨識要先部署新版雲端函式（firebase deploy --only functions），現在可以先手動填' : dgAiErr(e).replace('「用 AI 重新辨識」', '「用 AI 重新讀收據」');
   } finally { tfBusy = false; btn.disabled = false; }
+}
+// 收據上通常沒有印退稅機的表單號碼：用「同一天 + 退款金額接近收據稅額（店家可能先扣 0–20%）」來配對
+function tfBestByAmount(list, date, refund, baseOf) {
+  let best = null, bd = Infinity;
+  list.forEach(r => {
+    if (date && r.date && r.date !== date) return;
+    const base = baseOf(r), rf = refund(r); if (!base || !rf) return;
+    if (rf > base + 2 || rf < base * .8) return;
+    const d = (base - rf) / base; if (d < bd) { bd = d; best = r; }
+  });
+  return best;
 }
 // 現金退稅畫面：每一筆表單號碼對到收據；對不到就先建一筆「還沒拍收據」
 async function tfReadCash(pids) {
@@ -3118,6 +3148,8 @@ async function tfReadCash(pids) {
     o.forms.forEach(fm => {
       const no = tfNo(fm.no); if (!no && !+fm.refund) return;
       let r = no && t.taxfree.find(x => tfNo(x.no) === no);
+      if (!r) r = tfBestByAmount(t.taxfree.filter(x => (x.lines || []).length && !(x.method === 'cash' && +x.refund)), tfDate(fm.date), () => +fm.refund, x => +x.tax || tfReceiptCalc(x).est);
+      if (r && no && !r.no) r.no = no;
       if (r) hit++; else { r = { id: uid(), no, store: fm.store || '', date: tfDate(fm.date), photos: [], lines: [], at: Date.now() }; t.taxfree.push(r); add++; }
       r.method = 'cash'; r.refund = +fm.refund || 0; r.fee = +fm.fee >= 0 && fm.fee !== '' ? +fm.fee : cashFeeRule(r.refund);
       if (!r.date) r.date = tfDate(fm.date);
@@ -3210,7 +3242,7 @@ $('#dgList').addEventListener('click', e => {
   }
   if (rid) return editTf(rid);
   const did = e.target.closest('[data-tfdg]')?.dataset.tfdg, x = did && t.daigou.find(y => y.id === did);
-  if (x && e.target.closest('[data-tfpt]')) { const seq = ['in', 'ex', 'net']; x.ptype = seq[(seq.indexOf(x.ptype || 'in') + 1) % 3]; save(); return render(); }
+  if (x && e.target.closest('[data-tfpt]')) { const seq = ['in', 'ex', 'net', 'none']; x.ptype = seq[(seq.indexOf(x.ptype || 'in') + 1) % 4]; save(); return render(); }
   if (x && e.target.closest('[data-tfrate]')) { x.rate = tfRateOf(x) === 10 ? 8 : 10; save(); return render(); }
   if (x) editDg(x.id);
 });
@@ -3226,7 +3258,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261225233453';
+const APP_VERSION = '20261226125110';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

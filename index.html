@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261225233453">
+<link rel="stylesheet" href="style.css?v=20261226125110">
 </head>
 <body>
 <!-- 開場動畫（2026-12 重新設計）：每次載入頁面（滑掉重開）都播，從背景切回來不會重播，點一下可跳過 -->
@@ -480,7 +480,7 @@
             <label>幣別<select name="cur" class="cur-select"></select></label>
           </div>
           <div class="dg-price tf-ptype" id="dgPtype" hidden>
-            <label>這個價格是<select name="ptype"><option value="in">含稅價</option><option value="ex">未稅價</option><option value="net">退稅後的價格</option></select></label>
+            <label>這個價格是<select name="ptype"><option value="in">含稅價</option><option value="ex">未稅價</option><option value="net">退稅後的價格</option><option value="none">沒有退稅</option></select></label>
             <label>稅率<select name="rate"><option value="10">10%</option><option value="8">8%（食品）</option></select></label>
           </div>
           <div class="preview" id="dgTotal"></div>
@@ -631,6 +631,6 @@
     <div id="convOut" class="conv-out"></div>
   </div>
 </div>
-<script src="app.js?v=20261225233453"></script>
+<script src="app.js?v=20261226125110"></script>
 </body>
 </html>
