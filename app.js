@@ -2830,7 +2830,7 @@ function tfModel() {
 function tfHtml() {
   const M = tfModel(), { rs, calc, items, unmatched, noRefund, cardTodo } = M;
   const rate = trip().rates?.JPY ? `1 JPY = ${rateOf('JPY')} ${base()}` : '還沒設定';
-  if (!rs.length && !items.length) return empty('拍退稅收據，或退稅機的現金退稅畫面<br>AI 會整理出還要申請哪些信用卡退稅、每個人該付多少', 'suitcase');
+  if (!rs.length && !items.length && !trip().daigou.some(x => x.region === 'kr' && x.bought)) return empty('拍退稅收據，或退稅機的現金退稅畫面<br>AI 會整理出還要申請哪些信用卡退稅、每個人該付多少', 'suitcase');
   const sumR = xs => xs.reduce((s, r) => s + calc.get(r.id).refund, 0);
   const cash = rs.filter(r => r.method === 'cash'), applied = rs.filter(r => r.method !== 'cash' && r.status === 'applied'), done = rs.filter(r => r.method !== 'cash' && r.status === 'done');
   const cashFee = cash.reduce((s, r) => s + (+r.fee || 0), 0);
@@ -2888,87 +2888,115 @@ function tfHtml() {
     + (unmatched.length ? `<div class="sec-h tf-h"><h3>還沒對到收據的日本代購</h3></div>
       <p class="muted small tf-tip">先用你填的價格估算。點標籤告訴我你當時填的是「含稅／未稅／退稅後」，沒辦免稅的（機場免稅店、小店、超市）選「沒退稅」。拍到那張收據後會自動改用收據上的價格。</p>${um}` : '')
     + (noRefund.length ? `<div class="sec-h tf-h"><h3>沒有退稅的日本代購</h3></div>${nr}` : '')
-    + `<div class="sec-h tf-h"><h3>每個人的明細</h3><span class="muted small">匯率 ${rate}</span></div>`
+    + `<div class="sec-h tf-h"><h3>每個人的明細（日本＋韓國）</h3><span class="muted small">匯率 ${rate}${krRateText() ? `、${krRateText()}` : ''}</span></div>`
     + tfPeopleHtml(items);
 }
-function tfGroupPeople(items) {
+// 每個人的明細：日本（扣掉退稅、加手續費）＋ 韓國（照填的價格），最後合成台幣
+function tfPeopleData(items = tfModel().items) {
   const by = {};
-  items.forEach(it => (by[it.who] ||= []).push(it));
-  return Object.entries(by).sort((a, b) => (a[0] === '自己') - (b[0] === '自己') || b[1].reduce((s, x) => s + x.pay, 0) - a[1].reduce((s, x) => s + x.pay, 0));
+  const P = w => (by[w] ||= { who: w, jp: [], kr: [] });
+  items.forEach(it => P(it.who).jp.push(it));
+  trip().daigou.filter(x => x.region === 'kr' && x.bought).forEach(x => P(dgWho(x)).kr.push({ x, name: x.name, qty: +x.qty || 1, amt: dgSum(x), cur: dgCur(x), tw: dgBase(x), noPrice: !+x.price }));
+  return Object.values(by).map(p => {
+    const s = (a, k) => a.reduce((t, x) => t + x[k], 0);
+    p.jpPay = s(p.jp, 'pay'); p.jpIncl = s(p.jp, 'incl'); p.jpRefund = s(p.jp, 'refund'); p.jpFee = s(p.jp, 'fee');
+    p.jpTwd = toTwd(p.jpPay); p.krTwd = Math.round(s(p.kr, 'tw'));
+    p.krText = dgCurText(p.kr.map(k => k.x)); p.twd = p.jpTwd + p.krTwd;
+    return p;
+  }).sort((a, b) => (a.who === '自己') - (b.who === '自己') || b.twd - a.twd);
 }
+const krRateText = () => trip().rates?.KRW && base() !== 'KRW' ? `1 KRW = ${rateOf('KRW')} ${base()}` : '';
 function tfPeopleHtml(items) {
-  if (!items.length) return '<p class="muted small tf-none">收據上的品項或日本代購有價格後，這裡就會列出每個人的明細</p>';
-  return tfGroupPeople(items).map(([who, xs]) => {
-    const tot = k => xs.reduce((s, x) => s + x[k], 0);
-    return `<div class="card tf-person" data-tfwho="${esc(who)}">
-      <div class="dgp-top"><span class="dgp-av">${esc([...who][0] || '?')}</span><b>${esc(who)}</b><span class="dgp-due">${yen(tot('pay'))}</span></div>
+  const ps = tfPeopleData(items);
+  if (!ps.length) return '<p class="muted small tf-none">日本代購或收據品項有價格、韓國代購買到後，這裡就會列出每個人的明細</p>';
+  return ps.map(p => `<div class="card tf-person" data-tfwho="${esc(p.who)}">
+      <div class="dgp-top"><span class="dgp-av">${esc([...p.who][0] || '?')}</span><b>${esc(p.who)}</b><span class="dgp-due">${money(p.twd)}</span></div>
+      ${p.jp.length ? `<div class="tf-region">${ic('jp')}日本<small>扣掉退稅</small><b>${yen(p.jpPay)}</b></div>
       <div class="tf-lines">
-        ${xs.map(x => `<div class="tf-pl">
+        ${p.jp.map(x => `<div class="tf-pl">
           <div class="tf-p1"><span class="tf-nm">${esc(x.name)}${x.qty > 1 ? ` ×${x.qty}` : ''}</span><b>${yen(x.pay)}</b></div>
-          <div class="tf-p2"><span>含稅 ${yen(x.incl)}</span><span class="neg">退稅 −${Math.round(x.refund).toLocaleString()}</span>${x.fee ? `<span class="pos">手續費 +${x.fee.toLocaleString()}</span>` : ''}<span class="tw">≈ ${twd(x.pay)}</span></div>
-          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : TF_STATUS[x.r.status || 'todo']}` : (x.none ? '沒有退稅，照你填的價格' : '<em>還沒對到收據，先用你填的價格估算</em>')}</div>
+          <div class="tf-p2">${x.none ? '<span>沒有退稅</span>' : `<span>含稅 ${yen(x.incl)}</span><span class="neg">退稅 −${Math.round(x.refund).toLocaleString()}</span>${x.fee ? `<span class="pos">手續費 +${x.fee.toLocaleString()}</span>` : ''}`}<span class="tw">≈ ${twd(x.pay)}</span></div>
+          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : TF_STATUS[x.r.status || 'todo']}` : (x.none ? '照你填的價格' : '<em>還沒對到收據，先用你填的價格估算</em>')}</div>
         </div>`).join('')}
       </div>
       <div class="tf-tot">
-        <div><span>含稅合計</span><b>¥${Math.round(tot('incl')).toLocaleString()}</b></div>
-        <div><span>退稅</span><b class="neg">−¥${Math.round(tot('refund')).toLocaleString()}</b></div>
-        <div><span>手續費</span><b class="${tot('fee') ? 'pos' : ''}">${tot('fee') ? '+¥' + tot('fee').toLocaleString() : '—'}</b></div>
-      </div>
-      <div class="tf-twd"><span>應付 <b class="jp">${yen(tot('pay'))}</b></span><b>${twd(tot('pay'))}</b></div>
+        <div><span>含稅合計</span><b>¥${Math.round(p.jpIncl).toLocaleString()}</b></div>
+        <div><span>退稅</span><b class="neg">−¥${Math.round(p.jpRefund).toLocaleString()}</b></div>
+        <div><span>手續費</span><b class="${p.jpFee ? 'pos' : ''}">${p.jpFee ? '+¥' + p.jpFee.toLocaleString() : '—'}</b></div>
+      </div>` : ''}
+      ${p.kr.length ? `<div class="tf-region">${ic('kr')}韓國<b>${p.krText}</b></div>
+      <div class="tf-lines">
+        ${p.kr.map(k => `<div class="tf-pl">
+          <div class="tf-p1"><span class="tf-nm">${esc(k.name)}${k.qty > 1 ? ` ×${k.qty}` : ''}</span><b>${k.noPrice ? '<span class="dg-warn">價格未填</span>' : fmtCur(k.amt, k.cur)}</b></div>
+          <div class="tf-p2"><span class="tw">≈ ${money(k.tw)}</span></div>
+        </div>`).join('')}
+      </div>` : ''}
+      <div class="tf-twd"><span>${[p.jp.length ? `日本 ${money(p.jpTwd)}` : '', p.kr.length ? `韓國 ${money(p.krTwd)}` : ''].filter(Boolean).join(' ＋ ')}<b class="jp">合計台幣</b></span><b>${money(p.twd)}</b></div>
       <div class="dgp-act">
         <button type="button" class="ghost" data-tfcopy>${ic('copy')} 複製明細</button>
         <button type="button" data-tfimg>${ic('download')} 存成圖片</button>
       </div>
-    </div>`;
-  }).join('');
+    </div>`).join('');
 }
-function tfPersonData(who) {
-  const xs = tfModel().items.filter(x => x.who === who);
-  const tot = k => xs.reduce((s, x) => s + x[k], 0);
-  return { xs, incl: tot('incl'), refund: tot('refund'), fee: tot('fee'), pay: tot('pay') };
-}
+const tfPersonData = who => tfPeopleData().find(p => p.who === who) || { who, jp: [], kr: [], jpPay: 0, jpTwd: 0, krTwd: 0, twd: 0, krText: '' };
 // 貼到 LINE 用的文字
 function tfPersonText(who) {
-  const d = tfPersonData(who), out = [`${who} 的日本代購明細（扣掉退稅）`, ''];
-  d.xs.forEach(x => {
-    out.push(`・${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}${x.est ? '（估）' : ''}`);
-    out.push(x.none ? `  ${yen(x.pay)}（沒有退稅，≈ ${twd(x.pay)}）` : `  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}（≈ ${twd(x.pay)}）`);
-  });
-  out.push('', `合計 ${yen(d.pay)} ≈ ${twd(d.pay)}`);
-  out.push(`（匯率 1 JPY = ${rateOf('JPY')} ${base()}${d.fee ? '；現金退稅的手續費依退稅金額比例分攤' : ''}）`);
+  const p = tfPersonData(who), out = [`${who} 的代購明細`];
+  if (p.jp.length) {
+    out.push('', `【日本】扣掉退稅`);
+    p.jp.forEach(x => {
+      out.push(`・${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}${x.est ? '（估）' : ''}`);
+      out.push(x.none ? `  ${yen(x.pay)}（沒有退稅）` : `  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}`);
+    });
+    out.push(`日本小計 ${yen(p.jpPay)} ≈ ${money(p.jpTwd)}`);
+  }
+  if (p.kr.length) {
+    out.push('', '【韓國】');
+    p.kr.forEach(k => out.push(`・${k.name}${k.qty > 1 ? ` ×${k.qty}` : ''}　${k.noPrice ? '價格未填' : fmtCur(k.amt, k.cur)}`));
+    out.push(`韓國小計 ${p.krText} ≈ ${money(p.krTwd)}`);
+  }
+  out.push('', `合計 ${money(p.twd)}`);
+  const rates = [p.jp.length ? `1 JPY = ${rateOf('JPY')} ${base()}` : '', p.kr.length ? krRateText() : ''].filter(Boolean).join('、');
+  out.push(`（匯率 ${rates}${p.jpFee ? '；日本現金退稅的手續費依退稅金額比例分攤' : ''}）`);
   return out.join('\n');
 }
 // 存成圖片：自己畫在 canvas 上
 function tfPersonImage(who) {
-  const d = tfPersonData(who), W = 1080, P = 64, rowH = 118;
-  const c = document.createElement('canvas'), H = 360 + d.xs.length * rowH + 260;
+  const p = tfPersonData(who), W = 1080, P = 64, rowH = 118, headH = 96;
+  const c = document.createElement('canvas'), H = 320 + (p.jp.length + p.kr.length) * rowH + (p.jp.length ? headH : 0) + (p.kr.length ? headH : 0) + 280;
   c.width = W; c.height = H;
   const g = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim() || '#0e5f5c';
   const font = (w, px) => `${w} ${px}px -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
   const fit = (s, max) => { s = String(s); while (g.measureText(s).width > max && s.length > 1) s = s.slice(0, -2) + '…'; return s; };
+  const right = (s, y) => { g.textAlign = 'right'; g.fillText(s, W - P, y); g.textAlign = 'left'; };
   g.fillStyle = v('--bg'); g.fillRect(0, 0, W, H);
   g.fillStyle = v('--navy'); g.fillRect(0, 0, W, 220);
-  g.fillStyle = '#fff'; g.font = font(700, 58); g.fillText(fit(`${who} 的日本代購明細`, W - P * 2), P, 112);
-  g.font = font(400, 32); g.globalAlpha = .85; g.fillText(`扣掉退稅・匯率 1 JPY = ${rateOf('JPY')} ${base()}`, P, 168); g.globalAlpha = 1;
-  let y = 290;
-  g.fillStyle = v('--muted'); g.font = font(600, 28);
-  g.fillText('品名', P, y); g.textAlign = 'right'; g.fillText('應付', W - P, y); g.textAlign = 'left';
-  y += 24;
-  d.xs.forEach(x => {
+  g.fillStyle = '#fff'; g.font = font(700, 58); g.fillText(fit(`${who} 的代購明細`, W - P * 2), P, 112);
+  const rates = [p.jp.length ? `1 JPY = ${rateOf('JPY')}` : '', p.kr.length && trip().rates?.KRW ? `1 KRW = ${rateOf('KRW')}` : ''].filter(Boolean).join('・');
+  g.font = font(400, 32); g.globalAlpha = .85; g.fillText(`日本已扣退稅・匯率 ${rates} ${base()}`, P, 168); g.globalAlpha = 1;
+  let y = 250;
+  const row = (name, amt, sub, subR) => {
     g.fillStyle = v('--line-2'); g.fillRect(P, y, W - P * 2, 2); y += 52;
-    g.fillStyle = v('--ink'); g.font = font(600, 36); g.fillText(fit(`${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}`, W - P * 2 - 300), P, y);
-    g.textAlign = 'right'; g.fillText(yen(x.pay), W - P, y); g.textAlign = 'left';
-    y += 44; g.font = font(400, 27); g.fillStyle = v('--muted');
-    g.fillText(fit(`含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.est ? '（估算）' : ''}${x.none ? '（沒有退稅）' : ''}`, W - P * 2 - 300), P, y);
-    g.textAlign = 'right'; g.fillText(`≈ ${twd(x.pay)}`, W - P, y); g.textAlign = 'left';
+    g.fillStyle = v('--ink'); g.font = font(600, 36); g.fillText(fit(name, W - P * 2 - 320), P, y); right(amt, y);
+    y += 44; g.font = font(400, 27); g.fillStyle = v('--muted'); g.fillText(fit(sub, W - P * 2 - 300), P, y); right(subR, y);
     y += 22;
-  });
-  y += 30; g.fillStyle = v('--surface-2'); g.beginPath(); g.roundRect?.(P, y, W - P * 2, 170, 28); g.fill();
-  g.fillStyle = v('--ink-2'); g.font = font(500, 32); g.fillText('合計', P + 36, y + 70);
-  g.fillText(yen(d.pay), P + 36, y + 126);
-  g.fillStyle = v('--navy'); g.font = font(800, 64); g.textAlign = 'right'; g.fillText(twd(d.pay), W - P - 36, y + 112); g.textAlign = 'left';
+  };
+  const head = (label, total) => { y += 40; g.fillStyle = v('--navy'); g.font = font(700, 34); g.fillText(label, P, y); right(total, y); y += 26; };
+  if (p.jp.length) {
+    head('日本（扣掉退稅）', `${yen(p.jpPay)} ≈ ${money(p.jpTwd)}`);
+    p.jp.forEach(x => row(`${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}`, yen(x.pay),
+      x.none ? '沒有退稅' : `含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.est ? '（估算）' : ''}`, `≈ ${twd(x.pay)}`));
+  }
+  if (p.kr.length) {
+    head('韓國', `≈ ${money(p.krTwd)}`);
+    p.kr.forEach(k => row(`${k.name}${k.qty > 1 ? ` ×${k.qty}` : ''}`, k.noPrice ? '價格未填' : fmtCur(k.amt, k.cur), '', `≈ ${money(k.tw)}`));
+  }
+  y += 40; g.fillStyle = v('--surface-2'); g.beginPath(); g.roundRect?.(P, y, W - P * 2, 170, 28); g.fill();
+  g.fillStyle = v('--ink-2'); g.font = font(500, 32); g.fillText('合計台幣', P + 36, y + 70);
+  g.font = font(400, 26); g.fillText([p.jp.length ? `日本 ${money(p.jpTwd)}` : '', p.kr.length ? `韓國 ${money(p.krTwd)}` : ''].filter(Boolean).join(' ＋ '), P + 36, y + 122);
+  g.fillStyle = v('--navy'); g.font = font(800, 64); g.textAlign = 'right'; g.fillText(money(p.twd), W - P - 36, y + 112); g.textAlign = 'left';
   c.toBlob(async blob => {
-    const file = new File([blob], `${who}-退稅明細.png`, { type: 'image/png' });
+    const file = new File([blob], `${who}-代購明細.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: `${who} 的明細` }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -3258,7 +3286,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261226125110';
+const APP_VERSION = '20261226130335';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

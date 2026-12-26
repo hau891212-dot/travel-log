@@ -1490,3 +1490,8 @@ button.tf-chip { min-height: 28px; padding: 0 10px; border-radius: 99px; backgro
 .tf-tot { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tf-twd span { display: flex; flex-direction: column; font-size: 12px; }
 .tf-twd span b.jp { font-size: 15px; color: var(--ink); }
+.tf-region { display: flex; align-items: center; gap: 6px; margin: 12px 0 2px; font-size: 14px; font-weight: 700; color: var(--navy); }
+.tf-region .ic { width: 18px; height: 18px; }
+.tf-region small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.tf-region b { margin-left: auto; font-size: 14px; color: var(--ink); }
+.tf-twd > b { white-space: nowrap; }
