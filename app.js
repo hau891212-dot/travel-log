@@ -2750,6 +2750,9 @@ $('#dgList').addEventListener('click', e => {
 // 現金退稅的手續費依各行退稅金額比例分攤。朋友要付 = 含稅 − 退稅 + 手續費。
 const TF_PTYPE = { in: '含稅', ex: '未稅', net: '退稅後', none: '沒退稅' };
 const TF_STATUS = { todo: '信用卡待申請', applied: '已申請', done: '已入帳' };
+const TF_METHODS = ['card', 'cash', 'duty']; // 信用卡退稅、現金已退、免稅店（價格本來就沒稅，不會再退）
+const tfMethod = r => TF_METHODS.includes(r?.method) ? r.method : 'card';
+const isCard = r => tfMethod(r) === 'card';
 const tfRateOf = x => +x.rate === 8 || +x.rate === 10 ? +x.rate : x.cat === 'food' ? 8 : 10;
 const yen = n => fmtCur(Math.round(n || 0), 'JPY');
 const toTwd = n => Math.round((n || 0) * rateOf('JPY'));
@@ -2783,6 +2786,7 @@ function tfFromItem(x) {
 }
 function tfReceiptCalc(r) {
   const ls = r.lines || [];
+  if (tfMethod(r) === 'duty') return { ref: ls.map(() => 0), fee: ls.map(() => 0), est: 0, sum: ls.reduce((s, l) => s + (+l.price || 0), 0), refund: 0, feeTotal: 0, warn: ls.length ? [] : [(r.photos || []).length ? '還沒填品項' : '還沒拍收據'], base: 0, cut: 0, duty: true };
   const raw = ls.map(l => { const rt = tfRateOf(l); return (+l.price || 0) * rt / (100 + rt); });
   const est = Math.floor(raw.reduce((a, b) => a + b, 0));
   const sum = ls.reduce((s, l) => s + (+l.price || 0), 0);
@@ -2808,7 +2812,7 @@ function tfModel() {
     const m = link.get(x.id);
     if (m) {
       const c = calc.get(m.r.id);
-      items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +m.l.qty || +x.qty || 1, incl: +m.l.price || 0, refund: c.ref[m.i], fee: c.fee[m.i], r: m.r });
+      items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +m.l.qty || +x.qty || 1, incl: +m.l.price || 0, refund: c.ref[m.i], fee: c.fee[m.i], r: m.r, none: !!c.duty, duty: !!c.duty });
     } else if (x.bought || +x.price) {
       const v = tfFromItem(x);
       items.push({ key: x.id, dg: x, who: dgWho(x), name: x.name, qty: +x.qty || 1, incl: v.incl, refund: v.refund, fee: 0, r: null, est: !v.none, none: v.none });
@@ -2817,12 +2821,12 @@ function tfModel() {
   rs.forEach(r => (r.lines || []).forEach((l, i) => {
     if (l.dg && link.get(l.dg)?.l === l) return;
     const c = calc.get(r.id);
-    items.push({ key: l.id, line: l, who: (l.for || '').trim() || '自己', name: l.name || '（未命名品項）', qty: +l.qty || 1, incl: +l.price || 0, refund: c.ref[i], fee: c.fee[i], r });
+    items.push({ key: l.id, line: l, who: (l.for || '').trim() || '自己', name: l.name || '（未命名品項）', qty: +l.qty || 1, incl: +l.price || 0, refund: c.ref[i], fee: c.fee[i], r, none: !!c.duty, duty: !!c.duty });
   }));
   items.forEach(it => { it.pay = it.incl - it.refund + it.fee; });
   const unmatched = jp.filter(x => !link.has(x.id) && x.ptype !== 'none' && (x.bought || +x.price));
   const noRefund = jp.filter(x => !link.has(x.id) && x.ptype === 'none' && (x.bought || +x.price));
-  const cardTodo = rs.filter(r => r.method !== 'cash' && (r.status || 'todo') === 'todo');
+  const cardTodo = rs.filter(r => isCard(r) && (r.status || 'todo') === 'todo');
   return { rs, calc, items, unmatched, noRefund, cardTodo, link };
 }
 
@@ -2832,13 +2836,13 @@ function tfHtml() {
   const rate = trip().rates?.JPY ? `1 JPY = ${rateOf('JPY')} ${base()}` : '還沒設定';
   if (!rs.length && !items.length && !trip().daigou.some(x => x.region === 'kr' && x.bought)) return empty('拍退稅收據，或退稅機的現金退稅畫面<br>AI 會整理出還要申請哪些信用卡退稅、每個人該付多少', 'suitcase');
   const sumR = xs => xs.reduce((s, r) => s + calc.get(r.id).refund, 0);
-  const cash = rs.filter(r => r.method === 'cash'), applied = rs.filter(r => r.method !== 'cash' && r.status === 'applied'), done = rs.filter(r => r.method !== 'cash' && r.status === 'done');
+  const cash = rs.filter(r => r.method === 'cash'), applied = rs.filter(r => isCard(r) && r.status === 'applied'), done = rs.filter(r => isCard(r) && r.status === 'done'), duty = rs.filter(r => tfMethod(r) === 'duty');
   const cashFee = cash.reduce((s, r) => s + (+r.fee || 0), 0);
   const warnN = rs.filter(r => calc.get(r.id).warn.some(w => !/還沒/.test(w))).length;
   const noPic = rs.filter(r => !(r.lines || []).length).length;
   const sum = `<div class="msum tf-sum">
     <div class="ms-k">TAX REFUND<i>·</i>日本退稅</div>
-    <div class="ms-big">${cardTodo.length ? `信用卡還要申請 ${cardTodo.length} 張` : !rs.length ? '還沒有收據' : rs.every(r => r.method === 'cash') ? '全部現金退好了' : '信用卡退稅都申請了'}</div>
+    <div class="ms-big">${cardTodo.length ? `信用卡還要申請 ${cardTodo.length} 張` : !rs.length ? '還沒有收據' : !rs.some(isCard) ? '全部退好了，沒有要申請的' : '信用卡退稅都申請了'}</div>
     ${cardTodo.length ? `<div class="tf-sub">共 ${yen(sumR(cardTodo))}，出境過海關後用收據上的 QR code 申請</div>` : ''}
     <div class="ms-grid tf-grid">
       <div><small>現金實拿 ${cash.length} 張</small><b>${yen(sumR(cash) - cashFee)}</b><small>退 ${sumR(cash).toLocaleString()} − 手續費 ${cashFee.toLocaleString()}</small></div>
@@ -2850,7 +2854,7 @@ function tfHtml() {
   const order = [...cardTodo, ...applied, ...done, ...cash];
   const card = r => {
     const c = calc.get(r.id), pid = (r.photos || [])[0] || (r.cashPhotos || [])[0];
-    const st = r.method === 'cash' ? '<span class="tf-badge cash">現金已退</span>'
+    const st = r.method === 'cash' ? '<span class="tf-badge cash">現金已退</span>' : tfMethod(r) === 'duty' ? '<span class="tf-badge cash">免稅店</span>'
       : `<button type="button" class="tf-badge ${r.status || 'todo'}" data-tfst title="點一下換狀態">${TF_STATUS[r.status || 'todo']}</button>`;
     return `<div class="tf-rc ${c.warn.length ? 'warn' : ''}" data-tfr="${r.id}">
       <span class="tf-pic">${pid ? dgThumb(pid) : ic('receipt')}</span>
@@ -2859,7 +2863,7 @@ function tfHtml() {
         <div class="tf-s">${r.date ? fmtDate(r.date) + '・' : ''}${(r.lines || []).length} 個品項${c.sum ? `・含稅 ${yen(c.sum)}` : ''}${c.cut ? `・收據稅額 ${yen(c.base)}，店家先扣 ${yen(c.cut)}` : ''}</div>
         ${c.warn.map(w => `<div class="tf-w">${esc(w)}</div>`).join('')}
       </div>
-      <div class="tf-r"><b>${yen(c.refund)}</b>${r.method === 'cash' && c.feeTotal ? `<small>手續費 ${yen(c.feeTotal)}</small>` : '<small>退稅</small>'}${st}</div>
+      <div class="tf-r"><b>${yen(c.refund)}</b>${r.method === 'cash' && c.feeTotal ? `<small>手續費 ${yen(c.feeTotal)}</small>` : c.duty ? '<small>已免稅，不退</small>' : '<small>退稅</small>'}${st}</div>
     </div>`;
   };
   const group = (title, xs, cls = '') => xs.length ? `<div class="dg-store tf-gh ${cls}">${title}<small>${xs.length}</small></div>${xs.map(card).join('')}` : '';
@@ -2882,7 +2886,7 @@ function tfHtml() {
     </div>`).join('');
   return sum
     + `<div class="sec-h tf-h"><h3>收據</h3><span class="muted small">點狀態可以換：待申請 → 已申請 → 已入帳</span></div>`
-    + (rs.length ? group(`${ic('refund')}信用卡待申請`, cardTodo, 'todo') + group(`${ic('clock')}已申請`, applied) + group(`${ic('check')}已入帳`, done, 'done') + group(`${ic('coins')}現金已退`, cash, 'done')
+    + (rs.length ? group(`${ic('refund')}信用卡待申請`, cardTodo, 'todo') + group(`${ic('clock')}已申請`, applied) + group(`${ic('check')}已入帳`, done, 'done') + group(`${ic('coins')}現金已退`, cash, 'done') + group(`${ic('plane')}機場免稅店（已免稅）`, duty, 'done')
       : '<p class="muted small tf-none">還沒有收據，按上面「拍退稅收據」</p>')
     + `<button type="button" class="plan-add tf-manual" id="tfNew">${ic('plus')} 手動新增收據</button>`
     + (unmatched.length ? `<div class="sec-h tf-h"><h3>還沒對到收據的日本代購</h3></div>
@@ -2915,8 +2919,8 @@ function tfPeopleHtml(items) {
       <div class="tf-lines">
         ${p.jp.map(x => `<div class="tf-pl">
           <div class="tf-p1"><span class="tf-nm">${esc(x.name)}${x.qty > 1 ? ` ×${x.qty}` : ''}</span><b>${yen(x.pay)}</b></div>
-          <div class="tf-p2">${x.none ? '<span>沒有退稅</span>' : `<span>含稅 ${yen(x.incl)}</span><span class="neg">退稅 −${Math.round(x.refund).toLocaleString()}</span>${x.fee ? `<span class="pos">手續費 +${x.fee.toLocaleString()}</span>` : ''}`}<span class="tw">≈ ${twd(x.pay)}</span></div>
-          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : TF_STATUS[x.r.status || 'todo']}` : (x.none ? '照你填的價格' : '<em>還沒對到收據，先用你填的價格估算</em>')}</div>
+          <div class="tf-p2">${x.duty ? '<span>免稅店，已免稅</span>' : x.none ? '<span>沒有退稅</span>' : `<span>含稅 ${yen(x.incl)}</span><span class="neg">退稅 −${Math.round(x.refund).toLocaleString()}</span>${x.fee ? `<span class="pos">手續費 +${x.fee.toLocaleString()}</span>` : ''}`}<span class="tw">≈ ${twd(x.pay)}</span></div>
+          <div class="tf-p3">${x.r ? `${esc(x.r.store || '收據')}${x.r.no ? ` #${esc(x.r.no)}` : ''}・${x.r.method === 'cash' ? '現金已退' : x.duty ? '免稅店價格，已經沒有稅' : TF_STATUS[x.r.status || 'todo']}` : (x.none ? '照你填的價格' : '<em>還沒對到收據，先用你填的價格估算</em>')}</div>
         </div>`).join('')}
       </div>
       <div class="tf-tot">
@@ -2946,7 +2950,7 @@ function tfPersonText(who) {
     out.push('', `【日本】扣掉退稅`);
     p.jp.forEach(x => {
       out.push(`・${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}${x.est ? '（估）' : ''}`);
-      out.push(x.none ? `  ${yen(x.pay)}（沒有退稅）` : `  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}`);
+      out.push(x.duty ? `  ${yen(x.pay)}（免稅店，已免稅）` : x.none ? `  ${yen(x.pay)}（沒有退稅）` : `  含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''} = ${yen(x.pay)}`);
     });
     out.push(`日本小計 ${yen(p.jpPay)} ≈ ${money(p.jpTwd)}`);
   }
@@ -2985,7 +2989,7 @@ function tfPersonImage(who) {
   if (p.jp.length) {
     head('日本（扣掉退稅）', `${yen(p.jpPay)} ≈ ${money(p.jpTwd)}`);
     p.jp.forEach(x => row(`${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}`, yen(x.pay),
-      x.none ? '沒有退稅' : `含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.est ? '（估算）' : ''}`, `≈ ${twd(x.pay)}`));
+      x.duty ? '免稅店，已免稅' : x.none ? '沒有退稅' : `含稅 ${yen(x.incl)} − 退稅 ${yen(x.refund)}${x.fee ? ` + 手續費 ${yen(x.fee)}` : ''}${x.est ? '（估算）' : ''}`, `≈ ${twd(x.pay)}`));
   }
   if (p.kr.length) {
     head('韓國', `≈ ${money(p.krTwd)}`);
@@ -3033,13 +3037,13 @@ function renderTfLines() {
 }
 function tfDraft() {
   const f = Object.fromEntries(new FormData(tfForm));
-  return { method: f.method === 'cash' ? 'cash' : 'card', refund: +f.refund || 0, fee: f.fee === '' ? cashFeeRule(+f.refund || 0) : +f.fee || 0, total: +f.total || 0, tax: +f.tax || 0, lines: tfLines, photos: tfPhotos };
+  return { method: TF_METHODS.includes(f.method) ? f.method : 'card', refund: +f.refund || 0, fee: f.fee === '' ? cashFeeRule(+f.refund || 0) : +f.fee || 0, total: +f.total || 0, tax: +f.tax || 0, lines: tfLines, photos: tfPhotos };
 }
 function tfCheckUi() {
-  const el = tfForm.elements, cash = el.method.value === 'cash';
-  $('#tfCashBox').hidden = !cash; $('#tfStatusSeg').hidden = cash;
+  const el = tfForm.elements, cash = el.method.value === 'cash', duty = el.method.value === 'duty';
+  $('#tfCashBox').hidden = !cash; $('#tfStatusSeg').hidden = cash || duty;
   el.fee.placeholder = cash && +el.refund.value ? `自動 ${cashFeeRule(+el.refund.value)}` : '自動';
-  $('#tfFeeHint').textContent = cash ? '手續費空白會用 Cash Japan 的算法：退稅 10%、最少 ¥100' : '信用卡退稅沒有手續費';
+  $('#tfFeeHint').textContent = cash ? '手續費空白會用 Cash Japan 的算法：退稅 10%、最少 ¥100' : duty ? '機場免稅店的價格本來就沒有稅，不會再扣退稅' : '信用卡退稅沒有手續費';
   const d = tfDraft(), c = tfReceiptCalc(d);
   $('#tfCheck').innerHTML = !tfLines.length ? '' : `<div class="${c.warn.filter(w => !/還沒/.test(w)).length ? 'bad' : 'ok'}">
     ${ic(c.warn.length ? 'note' : 'check')}<span>品項含稅加總 <b>${yen(c.sum)}</b>${d.total ? `・收據 ${yen(d.total)}` : ''}<br>算出退稅 <b>${yen(c.est)}</b>${cash && d.refund ? `・實際退 ${yen(d.refund)}・手續費 ${yen(d.fee)}` : ''}</span></div>
@@ -3063,7 +3067,7 @@ function editTf(id) {
   const el = tfForm.elements;
   for (const k of ['id', 'no', 'store', 'date']) el[k].value = r[k] || '';
   for (const k of ['refund', 'fee', 'total', 'tax']) el[k].value = +r[k] || (k === 'fee' && r.method === 'cash' && r.fee === 0 ? 0 : '');
-  el.method.value = r.method === 'cash' ? 'cash' : 'card'; el.status.value = TF_STATUS[r.status] ? r.status : 'todo';
+  el.method.value = tfMethod(r); el.status.value = TF_STATUS[r.status] ? r.status : 'todo';
   tfPhotos = [...(r.photos || [])]; tfCashShots = [...(r.cashPhotos || [])];
   tfLines = (r.lines || []).map(l => ({ ...l }));
   $('#tfFormTitle').textContent = r.store || (r.no ? `收據 #${r.no}` : '退稅收據'); $('#tfDel').hidden = false;
@@ -3073,7 +3077,7 @@ function editTf(id) {
 // 新收據的單號跟已經登記的（例如現金退稅畫面來的）一樣：改成編輯那一筆，品項和照片合在一起
 function tfAdopt(r) {
   const el = tfForm.elements;
-  el.id.value = r.id; el.method.value = r.method === 'cash' ? 'cash' : 'card'; el.status.value = TF_STATUS[r.status] ? r.status : 'todo';
+  el.id.value = r.id; el.method.value = tfMethod(r); el.status.value = TF_STATUS[r.status] ? r.status : 'todo';
   el.refund.value = +r.refund || ''; el.fee.value = r.method === 'cash' ? +r.fee || 0 : '';
   for (const k of ['store', 'date']) if (!el[k].value && r[k]) el[k].value = r[k];
   for (const k of ['total', 'tax']) if (!+el[k].value && +r[k]) el[k].value = +r[k];
@@ -3130,6 +3134,7 @@ async function tfReadReceipt() {
     const el = tfForm.elements;
     if (o.no && !el.no.value) el.no.value = o.no;
     if (o.store && !el.store.value) el.store.value = o.store;
+    if (o.dutyfree && !el.id.value) el.method.value = 'duty';
     if (tfDate(o.date) && !el.date.value) el.date.value = tfDate(o.date);
     if (+o.total) el.total.value = +o.total;
     if (+o.tax) el.tax.value = +o.tax;
@@ -3242,11 +3247,11 @@ tfForm.addEventListener('submit', e => {
     return o;
   });
   if (!lines.length && !tfPhotos.length && !tfCashShots.length && !f.no && !+f.refund) return toast('請拍收據，或至少填單號／品項');
-  const cash = f.method === 'cash';
+  const cash = f.method === 'cash', method = TF_METHODS.includes(f.method) ? f.method : 'card';
   const rec = { no: (f.no || '').trim(), store: (f.store || '').trim(), date: f.date || '', photos: [...tfPhotos], cashPhotos: [...new Set([...(old?.cashPhotos || []), ...tfCashShots])],
-    method: cash ? 'cash' : 'card', total: +f.total || 0, tax: +f.tax || 0, lines, at: old?.at || Date.now() };
+    method, total: +f.total || 0, tax: +f.tax || 0, lines, at: old?.at || Date.now() };
   if (cash) { rec.refund = +f.refund || 0; rec.fee = f.fee === '' ? cashFeeRule(rec.refund) : +f.fee || 0; }
-  else rec.status = TF_STATUS[f.status] ? f.status : 'todo';
+  else if (method === 'card') rec.status = TF_STATUS[f.status] ? f.status : 'todo';
   if (old) { for (const k of Object.keys(old)) if (k !== 'id') delete old[k]; Object.assign(old, rec); }
   else t.taxfree.push({ id: uid(), ...rec });
   // 收據上有的代購 = 已經買到了
@@ -3286,7 +3291,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ===== 自動偵測更新 =====
 // APP_VERSION 由 git pre-commit hook 自動蓋上，不用手動改
-const APP_VERSION = '20261226130335';
+const APP_VERSION = '20261226132947';
 let swReg = null, updating = false;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

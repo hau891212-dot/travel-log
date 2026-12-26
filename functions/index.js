@@ -42,12 +42,13 @@ const DG_TAG_PROMPT = `這是在韓國或日本商店拍的價格牌、貨架標
 - note：稅前稅後、折扣條件、買幾送幾等，繁體中文，最多 40 字，沒有填 ""。`;
 // 日本退稅：免稅收據 → 單號、店名、日期、每一行含稅價
 const TF_RECEIPT_PROMPT = `這是在日本購物的免稅收據（好幾張照片可能是同一張收據的不同段）。請讀出內容，只回傳一個 JSON 物件，不要加任何其他文字：
-{"no":"","store":"","date":"","total":0,"tax":0,"lines":[{"name":"","price":0,"qty":1,"rate":10}]}
+{"no":"","store":"","date":"","total":0,"tax":0,"dutyfree":false,"lines":[{"name":"","price":0,"qty":1,"rate":10}]}
 - no：收據上明確寫著的免稅表單號碼（免税書類番号、Tax-free form No.）才填，只留數字和英文字母；大部分收據沒有，就填 ""。レシートNo、取引No、責No、登録番号、電話都不是，不要填。
 - store：店名，原文後面括號附繁體中文，例如「マツモトキヨシ（松本清）」；看不出填 ""。
 - date：購買日期 YYYY-MM-DD；看不出年份就填 MM-DD；看不出填 ""。
 - total：收據的含稅合計金額（數字，不要逗號）；看不出填 0。
 - tax：有「免税返金額／Tax Refund」就填那個金額；沒有就填消費稅合計（内消費税、消費税等、税額合計）；都沒寫填 0。
+- dutyfree：機場或市區免稅店（DUTY FREE、免税店，價格本身沒有消費稅、收據上消費稅是 0）填 true；一般商店的退稅收據填 false。
 - lines：每個商品一筆，最多 40 筆。name 用收據上的原文，後面括號附繁體中文（看得懂才附）；price 是這一行的含稅小計（數量已經乘進去，例如 @1,590 × 2点 要填 3180）；收據只列稅前金額時，乘上稅率換成含稅並四捨五入；qty 數量；rate 稅率只能是 10 或 8（食品飲料、有「軽」或 ※ 標記的通常是 8，其他 10）。折扣或優惠券要扣在對應商品的 price 裡，不要另外列一行；袋子、合計、稅額這些不是商品的行不要列。`;
 
 // 日本退稅：退稅機（Cash Japan 等）現金退稅畫面 → 每一張表單的單號、退款、手續費
@@ -91,7 +92,7 @@ function parseTfReceipt(text) {
   const o = parseJson(text);
   if (!o || !Array.isArray(o.lines)) return null;
   return {
-    no: fno(o.no), store: str(o.store, 60), date: str(o.date, 10), total: num(o.total), tax: num(o.tax),
+    no: fno(o.no), store: str(o.store, 60), date: str(o.date, 10), total: num(o.total), tax: num(o.tax), dutyfree: o.dutyfree === true,
     lines: o.lines.slice(0, 40).map(l => ({ name: str(l?.name, 80), price: num(l?.price), qty: Math.min(99, Math.max(1, Math.round(+l?.qty || 1))), rate: +l?.rate === 8 ? 8 : 10 }))
       .filter(l => l.name || l.price),
   };
